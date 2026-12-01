@@ -19,7 +19,7 @@ def crop_box(size, faces, target, bodies, padding):
     cx, cy = (head[0] + head[2]) / 2, (head[1] + head[3]) / 2
     candidates = [i for i, (l, t, r, b) in enumerate(bodies) if l <= cx < r and t <= cy < b]
     if len(candidates) != 1:
-        raise Skip("無法將臉孔對應到唯一的人物框")
+        raise Skip("No unique body for the face / 無法將臉孔對應到唯一的人物框")
     index = candidates[0]
     l, t, r, b = bodies[index]
     l, t, r, b = min(l, head[0]), min(t, head[1]), max(r, head[2]), max(b, head[3])
@@ -32,7 +32,28 @@ def crop_box(size, faces, target, bodies, padding):
                min(width, math.ceil(r+dx)), min(height, math.ceil(b+dy)))
         if not any(intersects(box, other) for other in others):
             return box
-    raise Skip("人物重疊，矩形裁切會保留其他人")
+    # Require a detected neighbour face for each overlapping body.
+    neighbours = [f for i, f in enumerate(faces) if i != target]
+    for i, other in enumerate(bodies):
+        if i == index or not intersects(box, other):
+            continue
+        if not any(other[0] <= (f[0]+f[2])/2 < other[2] and
+                   other[1] <= (f[1]+f[3])/2 < other[3] for f in neighbours):
+            raise Skip("Cannot isolate overlapping bodies / 無法分隔重疊人物")
+    dx, dy = (r-l)*padding, (b-t)*padding
+    l, t, r, b = l-dx, t-dy, r+dx, b+dy
+    for f in neighbours:
+        if not intersects((l, t, r, b), f):
+            continue
+        # Trim only as far as needed to exclude this face. This preserves
+        # more of the target when a bystander is lower or farther back.
+        if f[2] <= head[0]:
+            l = max(l, math.ceil(f[2]))
+        elif head[2] <= f[0]:
+            r = min(r, math.floor(f[0]))
+        else:
+            raise Skip("Cannot separate faces / 無法分隔重疊臉孔")
+    return max(0, math.floor(l)), max(0, math.floor(t)), min(width, math.ceil(r)), min(height, math.ceil(b))
 
 
 class Detector:
@@ -58,7 +79,7 @@ class Detector:
         faces, features = self.embeddings(image)
         matches = [i for i, vec in enumerate(features) if np.linalg.norm(vec-reference) <= threshold]
         if len(matches) != 1:
-            raise Skip("沒有相符臉孔" if not matches else "多張臉孔符合參考照")
+            raise Skip("No matching face / 沒有相符臉孔" if not matches else "Multiple matching faces / 多張臉孔符合參考照")
         blob = cv2.dnn.blobFromImage(np.asarray(image), 0.007843, (300, 300),
                                      (127.5, 127.5, 127.5), swapRB=True)
         self.people.setInput(blob)

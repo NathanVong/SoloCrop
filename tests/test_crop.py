@@ -18,9 +18,13 @@ class CroppingTests(unittest.TestCase):
     def test_second_person_can_be_selected(self):
         self.assertEqual(crop_box((100, 100), self.faces, 1, self.people, 0), self.people[1])
 
-    def test_overlap_is_skipped(self):
+    def test_overlapping_bodies_with_separate_faces(self):
+        box = crop_box((100, 100), self.faces, 0, [self.people[0], (58, 12, 90, 87)], 0)
+        self.assertEqual(box, (20, 10, 60, 100))
+
+    def test_unidentified_overlapping_body_is_skipped(self):
         with self.assertRaises(Skip):
-            crop_box((100, 100), self.faces, 0, [self.people[0], (58, 12, 90, 87)], 0)
+            crop_box((100, 100), self.faces[:1], 0, [self.people[0], (58, 12, 90, 87)], 0)
 
     def test_exif_orientation_and_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:

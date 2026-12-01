@@ -36,7 +36,7 @@ def prepare(directory: Path):
                         out.write(chunk)
                         digest.update(chunk)
             if digest.hexdigest() != expected:
-                raise ValueError(f"模型校驗失敗：{name}")
+                raise ValueError(f"Model checksum failed / 模型校驗失敗：{name}")
             os.replace(temp, path)
         finally:
             temp.unlink(missing_ok=True)

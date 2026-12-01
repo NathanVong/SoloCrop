@@ -1,57 +1,29 @@
 # SoloCrop
 
-用一張參考照，從整個相簿裁出同一個人。SoloCrop 在本機比對臉孔，再按畫面中可見的人物範圍裁切。適合從活動相片整理個人精選，也會保留原始相片供覆核。
+English · [繁體中文](README.zh-Hant.md)
 
-## 看看實際輸出
+Give SoloCrop an album and one reference portrait. It finds the same person in each photo and saves a rectangular crop around their visible body. All photo processing runs locally on CPU. CLI help, progress messages and skip reasons display English first, followed by Traditional Chinese.
 
-![由 Eileen Collins 與 Grace Hopper 兩張肖像並排組成的示範輸入](docs/gallery/album/pair.jpg)
+## One group photo, two different crops
 
-| 選擇的參考照 | SoloCrop 實際輸出 |
+![Obama and Biden in the same original photograph](docs/gallery/group/input.jpg)
+
+| With an Obama reference | With a Biden reference |
 | --- | --- |
-| <img src="docs/gallery/collins-ref.jpg" alt="Collins 參考照" width="90"> | <img src="docs/gallery/collins/pair.jpg" alt="裁出的 Collins 太空衣肖像" width="225"> |
-| <img src="docs/gallery/hopper-ref.jpg" alt="Hopper 參考照" width="90"> | <img src="docs/gallery/hopper/pair.jpg" alt="裁出的 Hopper 海軍制服肖像" width="225"> |
+| ![CLI crop of the person on the left](docs/gallery/group-obama/input.jpg) | ![CLI crop of the person on the right](docs/gallery/group-biden/input.jpg) |
 
-同一張輸入，只更換參考照。為方便重現，示例將兩張公開肖像並排，參考照取自各自原圖。下方準確率測試另外使用不同照片。攝影來源為 NASA 與美國海軍。[Collins 原圖說明](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) · [Hopper 原圖與授權](https://commons.wikimedia.org/wiki/File:Grace_Hopper.jpg)
+Both outputs came from the same group photograph using separate reference photos and the default settings. When adjacent body boxes overlap, SoloCrop can trim the horizontal bounds between faces while keeping the detected body's vertical extent. A rectangular crop can still include a neighbour's arm or cut off part of the subject. Overlapping faces or unresolved body assignments can cause a skip. [Source photograph and reference fixtures](https://github.com/ageitgey/face_recognition/tree/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples)
 
-安裝後可在專案根目錄重現第一張輸出：
+## Quick start
 
-```sh
-solocrop docs/gallery/album -r docs/gallery/collins-ref.jpg -o demo-output
-```
+From the cloned repository, use 64-bit Python 3.12 with a compatible dlib-bin and OpenCV wheel.
 
-## 模型與實測
-
-dlib 的 HOG 正面臉孔偵測器先定位臉孔，五點地標模型校正角度，再由 dlib ResNet v1 產生 128 維臉部特徵。預設接受歐氏距離 ≤ 0.52 的唯一匹配。OpenCV 執行 MobileNet-SSD（300 × 300），保留信心分數 ≥ 0.45 的人物框，再把裁切座標映回原始解析度。
-
-在 Linux 使用預設設定，將 5 位人物的參考照分別與 11 張測試照片配對，共 55 次。每張測試照片預先手標目標臉部中心與可見人物框。
-
-| 測量項目 | 結果 |
-| --- | --- |
-| 目標在場，成功比對到正確臉孔 | 11 / 13（85%） |
-| 目標在場，成功輸出合格裁圖 | 5 / 13（38%） |
-| 目標缺席，正確略過 | 42 / 42 |
-| 已輸出裁圖中符合評分條件 | 5 / 5 |
-
-合格裁圖須包含目標臉部中心、排除其他已標註人物的臉部中心，且與手標人物框的交並比（IoU）至少為 0.5。13 次目標在場的配對中，有 2 次未認出目標，另有 6 次認對臉後仍略過。樣本小，多次配對共用同一張照片；結果不足以推算一般相簿的命中率，亦未單獨驗證全身完整度。[逐例結果](benchmarks/results.csv) · [人工標註](benchmarks/cases.json)
-
-重跑測試需先安裝本專案，再取得固定版本的測試圖片：
-
-```sh
-git clone https://github.com/ageitgey/face_recognition.git face-fixtures
-git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
-python benchmarks/evaluate.py face-fixtures
-```
-
-## 安裝
-
-建議使用 64 位元 Python 3.12。在專案目錄執行以下指令。
-
-**macOS 或 Linux**
+**macOS / Linux**
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/solocrop "./旅行相簿" --reference "./參考照.jpg"
+.venv/bin/solocrop "./album" -r "./reference.jpg" -o "./picks"
 ```
 
 **Windows PowerShell**
@@ -59,38 +31,39 @@ python3 -m venv .venv
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\solocrop.exe ".\旅行相簿" --reference ".\參考照.jpg"
+.\.venv\Scripts\solocrop.exe ".\album" -r ".\reference.jpg" -o ".\picks"
 ```
 
-上述指令直接使用虛擬環境中的執行檔。以下簡寫適用於已啟用虛擬環境的終端機。安裝依賴需要適用於該作業系統、CPU 架構和 Python 版本的 dlib-bin 與 OpenCV 套件。
+Choose a clear reference portrait with one detectable face. SoloCrop scans the top level of the album for JPEG, PNG and static WebP images, applies EXIF orientation, and preserves originals and existing outputs. The first run downloads approximately 49 MiB of checksum-verified models. Subsequent runs can work offline.
 
-## 使用方式
+| Option | Default | Effect |
+| --- | --- | --- |
+| `-o, --output` | `album/solocrop-output` | Destination for successful crops |
+| `--padding` | `0.04` | Requested margin on each side |
+| `--threshold` | `0.52` | Maximum face distance; smaller values are stricter |
+| `--model-dir` | `~/.solocrop/models` | Local model cache |
 
-```sh
-solocrop "./旅行相簿" -r "./參考照.jpg" -o "./人物精選"
-```
+## Models and evaluation
 
-選一張只有目標人物、五官清晰的正面照。工具會處理資料夾第一層的 JPEG、PNG 和靜態 WebP，自動校正 EXIF 方向。預設輸出到相簿內的 `solocrop-output`，保留原檔名。參考照若在輸入目錄內會被略過。工具保留原圖與既有輸出；要比較設定，請指定新的輸出資料夾。
+dlib HOG locates faces, five landmarks guide alignment, and dlib ResNet v1 computes 128-dimensional face embeddings. MobileNet-SSD detects bodies at 300 × 300, with a person confidence cutoff of 0.45. SoloCrop maps each accepted box back to the original resolution.
 
-| 選項 | 用途 |
-| --- | --- |
-| `--padding 0.04` | 每邊預留人物寬或高的 4%。若留白會帶入其他已偵測人物，會縮回人物框。 |
-| `--threshold 0.52` | 容許的臉部特徵距離上限。調低可減少誤認，也可能略過更多相片。 |
-| `--model-dir PATH` | 指定模型快取目錄，預設在使用者目錄下的 `.solocrop/models`。 |
+On the fixed development benchmark (five reference identities × eleven photographs), the default settings produced qualifying crops in **11/13 target-present trials (84.6%, previously 5/13)**. All **42/42 target-absent trials** were skipped. Three group photographs contributed two target selections each; all six crops qualified. The remaining two misses failed at face matching.
 
-第一次使用會從上游下載約 49 MiB 模型檔，核對 SHA-256 後快取。之後可離線處理，照片與臉部比對均留在本機。
+A qualifying crop contains the labelled target face centre, excludes the other labelled target identities’ face centres, and overlaps the manually labelled body rectangle with IoU ≥ 0.50. This small set informed development; it does not establish performance on new albums or measure head-to-toe completeness. [Per-trial results](benchmarks/results.csv) · [Labels](benchmarks/cases.json)
 
-## 裁切與略過條件
-
-SoloCrop 用 dlib 找出臉孔並比對參考照，再用 MobileNet-SSD 找出對應的人物框，從原始解析度裁切。若找不到唯一相符的臉、臉孔無法對應到唯一人物框，或裁切會與其他已偵測的人物重疊，工具會列出原因並略過該張。這是矩形裁切，會保留框內背景。側臉、遮擋、遠距離小臉或漏偵測可能影響結果。
-
-每次執行會列出輸出、略過與錯誤張數。正常完成（含略過）回傳 0，讀寫或模型錯誤回傳 1，參數格式錯誤回傳 2。
-
-## 開發
+To reproduce the measurement in the activated environment:
 
 ```sh
-python -m pip install -e .
+git clone https://github.com/ageitgey/face_recognition.git face-fixtures
+git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
+python benchmarks/evaluate.py face-fixtures
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions 設有 Linux、macOS 與 Windows 三個測試工作。模型來源與授權請參閱上游專案。[dlib-models](https://github.com/davisking/dlib-models) · [MobileNet-SSD](https://github.com/chuanqi305/MobileNet-SSD)
+A second, self-contained example uses two public-domain portraits placed side by side. Run it with the bundled reference:
+
+```sh
+solocrop docs/gallery/album -r docs/gallery/collins-ref.jpg -o demo-output
+```
+
+[Example input](docs/gallery/album/pair.jpg) · [Expected crop](docs/gallery/collins/pair.jpg) · [Portrait credits](README.zh-Hant.md)
