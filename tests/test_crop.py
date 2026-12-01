@@ -41,6 +41,17 @@ class CroppingTests(unittest.TestCase):
         with self.assertRaises(Skip):
             crop_box((100, 100), faces, 0, body, 0)
 
+    def test_retry_can_exclude_a_neighbour_with_an_overlapping_face_box(self):
+        faces = [(20, 12, 40, 32), (36, 22, 56, 42)]
+        body = [(10, 0, 60, 100)]
+        self.assertEqual(crop_box((100, 100), faces, 0, body, 0), (10, 0, 40, 100))
+
+    def test_retry_skips_when_only_a_narrow_strip_can_remain(self):
+        faces = [(20, 12, 40, 32), (36, 22, 56, 42)]
+        body = [(10, 0, 75, 100)]
+        with self.assertRaises(Skip):
+            crop_box((100, 100), faces, 0, body, 0)
+
     def test_exif_orientation_and_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "photo.jpg"

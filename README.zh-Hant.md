@@ -14,22 +14,26 @@
 
 同一張六人合照，換一張參考照就能裁出另一位人物。下方兩張裁圖均由 CLI 產生。
 
-| 原圖 | 坐著的人 | 站著的人 |
-| :---: | :---: | :---: |
-| <img src="docs/gallery/six/album/group.jpg" alt="六人合照原圖" height="160"> | <img src="docs/gallery/six/left/group.jpg" alt="坐著的人物裁圖" height="160"> | <img src="docs/gallery/six/standing/group.jpg" alt="站著的人物裁圖" height="160"> |
+![同一張六人合照。更換參考照後，動畫顯示圈選的人物和 CLI 儲存的裁圖。](docs/gallery/solocrop-demo.gif)
 
 兩張參考照均取自原圖。人物互相遮擋時，矩形裁圖可能保留旁人的手臂或衣物。照片 2008_002470 來自 PASCAL VOC 2011，收錄於 dlib 的人臉示例。[坐著的人物參考照](docs/gallery/six/left.png) · [站著的人物參考照](docs/gallery/six/standing.png) · [來源及標註](https://github.com/davisking/dlib/tree/a7b38a1f12fda2e99f207d501ff9c8a5d040b90f/examples/faces)
 
+[原圖](docs/gallery/six/album/group.jpg) · [坐著的人物裁圖](docs/gallery/six/left/group.jpg) · [站著的人物裁圖](docs/gallery/six/standing/group.jpg)
+
 ## 快速開始
 
-選一張只有一個清楚臉孔的參考照。安裝 uv 後，即可直接從 GitHub 執行 SoloCrop。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
+用專案內附的六人合照試跑。先安裝 Git 和 uv，再於終端機逐行執行以下指令。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
-uvx --python 3.12 --from git+https://github.com/NathanVong/SoloCrop.git solocrop ./album -r ./reference.jpg -o ./picks
+git clone --depth 1 https://github.com/NathanVong/SoloCrop.git
+cd SoloCrop
+uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-left
 ```
 
+開啟 `picks-left/group.jpg` 查看裁圖。使用自己的相片時，將第一個路徑換成相簿目錄，再把 `-r` 後的路徑換成只有一張清楚臉孔的參考照。
+
 - **輸入** · 讀取相簿第一層的 JPEG、PNG 和靜態 WebP，並按 EXIF 資料校正方向。
-- **輸出** · 將成功裁切的照片儲存到 `./picks`，保留原圖和既有輸出。
+- **輸出** · 將成功裁切的照片儲存到 `picks-left/`，保留原圖和既有輸出。
 - **首次執行** · 下載約 49 MiB 的模型並核對校驗碼。之後可離線使用。
 
 想先用內附照片練習，或學習如何處理自己的相簿？請看逐步教學。[指令教學](docs/usage.zh-Hant.md)
@@ -50,7 +54,7 @@ uvx --python 3.12 --from git+https://github.com/NathanVong/SoloCrop.git solocrop
 | 測試 | 成功結果 | 前版結果 |
 | --- | --- | --- |
 | 跨照片裁切，5 位參考人物 × 11 張照片 | 目標在場時 **13/13** 裁切成功，目標缺席時 **42/42** 正確略過 | — |
-| 密集合照，7 張各有 3–7 張已標註臉孔的照片 | **22/39** 成功單獨保留目標臉孔，目標缺席時 **7/7** 正確略過 | 12/39 成功分隔 |
+| 密集合照，7 張各有 3–7 張已標註臉孔的照片 | **27/39** 成功單獨保留目標臉孔，目標缺席時 **7/7** 正確略過 | 22/39 成功分隔 |
 | 可見身體保留，17 張開發集照片 | 有可用參考照時 **5/10** 合格，**10/36** 的參考照可用 | 2/10 合格 |
 | 可見身體保留，17 張保留集照片 | 有可用參考照時 **2/4** 合格，**4/48** 的參考照可用 | — |
 
@@ -70,7 +74,7 @@ uvx --python 3.12 --from git+https://github.com/NathanVong/SoloCrop.git solocrop
 
 1. **比對臉孔。** dlib HOG 偵測臉孔，以五點地標對齊，再由 dlib ResNet v1 產生 128 維特徵。若多張臉符合門檻，最佳匹配必須夠接近參考照，且與次佳匹配的特徵距離至少相差 0.10。若整張照片找不到匹配，SoloCrop 會放大人物框上半部再找一次。
 2. **定位身體。** MobileNet-SSD 以 300 × 300 解析度偵測人物，信心門檻為 0.45。人物框重疊時，SoloCrop 依臉孔在人物框中的位置配對，兩者須有明確的相互對應才會採用。
-3. **裁切原圖。** 前後排人物可用垂直裁切分隔臉孔，前提是能保留至少 80% 的偵測人物框高度。
+3. **裁切原圖。** 前後排人物可用垂直裁切分隔臉孔，前提是能保留至少 80% 的偵測人物框高度。原裁切方法失敗時，會比較不同裁切邊界。備用裁切保留目標臉孔以及至少 80% 的人物框高度和 60% 的寬度，必要時避開旁人偵測臉框的中央區域。
 
 </details>
 
@@ -104,3 +108,7 @@ python tests/gallery_smoke.py
 ```
 
 </details>
+
+---
+
+如果 SoloCrop 幫你省下整理照片的時間，可以在 GitHub 收藏這個專案。[前往 SoloCrop](https://github.com/NathanVong/SoloCrop)

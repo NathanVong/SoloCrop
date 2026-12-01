@@ -38,6 +38,49 @@ def associated_body(faces, target, bodies):
     raise Skip("No unique body for the face / 無法將臉孔對應到唯一的人物框")
 
 
+def alternate_crop(frame, body, head, neighbours):
+    """Find a crop that keeps the target's face and most of their body box."""
+    left, top, right, bottom = frame
+    body_l, body_t, body_r, body_b = body
+    min_height = 0.8 * (body_b - body_t)
+    min_width = 0.6 * (body_r - body_l)
+    neighbours = [face for face in neighbours if intersects(frame, face)]
+    # Try to exclude whole face detections first. Detectors often include
+    # some background, so fall back to excluding each face's central region.
+    for inset in (0, 0.2):
+        obstacles = []
+        for x1, y1, x2, y2 in neighbours:
+            dx, dy = inset * (x2 - x1), inset * (y2 - y1)
+            obstacles.append((x1 + dx, y1 + dy, x2 - dx, y2 - dy))
+
+        tops = [top] + [math.ceil(y2) for _, _, _, y2 in obstacles if top < y2 <= head[1]]
+        bottoms = [bottom] + [math.floor(y1) for _, y1, _, _ in obstacles if head[3] <= y1 < bottom]
+        best, best_area = None, 0
+        for t in tops:
+            for b in bottoms:
+                kept_h = min(b, body_b) - max(t, body_t)
+                if kept_h < min_height:
+                    continue
+                l, r = left, right
+                for x1, y1, x2, y2 in obstacles:
+                    if y2 <= t or b <= y1:
+                        continue
+                    if x2 <= head[0]:
+                        l = max(l, math.ceil(x2))
+                    elif head[2] <= x1:
+                        r = min(r, math.floor(x1))
+                    else:
+                        break
+                else:
+                    kept_w = min(r, body_r) - max(l, body_l)
+                    area = kept_w * kept_h
+                    if kept_w >= min_width and area > best_area:
+                        best, best_area = (l, t, r, b), area
+        if best is not None:
+            return best
+    return None
+
+
 def crop_box(size, faces, target, bodies, padding):
     width, height = size
     head = faces[target]
@@ -63,6 +106,10 @@ def crop_box(size, faces, target, bodies, padding):
             raise Skip("Cannot isolate overlapping bodies / 無法分隔重疊人物")
     dx, dy = (r-l)*padding, (b-t)*padding
     l, t, r, b = l-dx, t-dy, r+dx, b+dy
+    frame = (max(0, math.floor(l)), max(0, math.floor(t)),
+             min(width, math.ceil(r)), min(height, math.ceil(b)))
+    body = (max(0, bodies[index][0]), max(0, bodies[index][1]),
+            min(width, bodies[index][2]), min(height, bodies[index][3]))
     for f in neighbours:
         if not intersects((l, t, r, b), f):
             continue
@@ -77,13 +124,16 @@ def crop_box(size, faces, target, bodies, padding):
         elif head[3] <= f[1]:
             b = min(b, math.floor(f[1]))
         else:
-            raise Skip("Cannot separate faces / 無法分隔重疊臉孔")
-    # Preserve most of the visible body height in staggered rows.
-    body_top = max(0, bodies[index][1])
-    body_bottom = min(height, bodies[index][3])
-    if min(b, body_bottom) - max(t, body_top) < 0.8 * (body_bottom - body_top):
-        raise Skip("Too little of the body would remain / 可保留的人物高度不足")
-    return max(0, math.floor(l)), max(0, math.floor(t)), min(width, math.ceil(r)), min(height, math.ceil(b))
+            break
+    else:
+        body_top, body_bottom = body[1], body[3]
+        if min(b, body_bottom) - max(t, body_top) >= 0.8 * (body_bottom - body_top):
+            return (max(0, math.floor(l)), max(0, math.floor(t)),
+                    min(width, math.ceil(r)), min(height, math.ceil(b)))
+    alternative = alternate_crop(frame, body, head, neighbours)
+    if alternative is None:
+        raise Skip("Cannot separate faces while retaining the body / 無法在保留身體的同時分隔臉孔")
+    return alternative
 
 
 class Detector:
