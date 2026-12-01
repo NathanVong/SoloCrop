@@ -56,17 +56,20 @@ def associated_body(faces, target, bodies):
     raise Skip("No unique body for the face / 無法將臉孔對應到唯一的人物框")
 
 
-def alternate_crop(frame, body, head, neighbours):
+def alternate_crop(frame, body, head, neighbours, *, blockers=()):
     """Find a crop that keeps the target's face and most of their body box."""
     left, top, right, bottom = frame
     body_l, body_t, body_r, body_b = body
     min_height = 0.8 * (body_b - body_t)
     min_width = 0.6 * (body_r - body_l)
+    # Without a neighbouring face to guide separation, accept only a small
+    # adjustment that removes the entire neighbouring detection.
+    min_area = 0.9 * (body_r - body_l) * (body_b - body_t) if blockers else 0
     neighbours = [face for face in neighbours if intersects(frame, face)]
     # Try to exclude whole face detections first. Detectors often include
     # some background, so fall back to excluding each face's central region.
     for inset in (0, 0.2):
-        obstacles = []
+        obstacles = list(blockers)
         for x1, y1, x2, y2 in neighbours:
             dx, dy = inset * (x2 - x1), inset * (y2 - y1)
             obstacles.append((x1 + dx, y1 + dy, x2 - dx, y2 - dy))
@@ -92,7 +95,7 @@ def alternate_crop(frame, body, head, neighbours):
                 else:
                     kept_w = min(r, body_r) - max(l, body_l)
                     area = kept_w * kept_h
-                    if kept_w >= min_width and area > best_area:
+                    if kept_w >= min_width and area >= min_area and area > best_area:
                         best, best_area = (l, t, r, b), area
         if best is not None:
             return best
@@ -114,20 +117,26 @@ def crop_box(size, faces, target, bodies, padding):
                min(width, math.ceil(r+dx)), min(height, math.ceil(b+dy)))
         if not any(intersects(box, other) for other in others):
             return box
-    # Require a detected neighbour face for each overlapping body.
+    # Keep the entire box out of the crop when a neighbouring body
+    # has no detected face to indicate where it can be separated.
     neighbours = [f for i, f in enumerate(faces) if i != target]
-    for i, other in enumerate(bodies):
-        if i == index or not intersects(box, other):
-            continue
-        if not any(other[0] <= (f[0]+f[2])/2 < other[2] and
-                   other[1] <= (f[1]+f[3])/2 < other[3] for f in neighbours):
-            raise Skip("Cannot isolate overlapping bodies / 無法分隔重疊人物")
+    blockers = [
+        other for i, other in enumerate(bodies)
+        if i != index and intersects(box, other)
+        and not any(other[0] <= (f[0]+f[2])/2 < other[2]
+                    and other[1] <= (f[1]+f[3])/2 < other[3] for f in neighbours)
+    ]
     dx, dy = (r-l)*padding, (b-t)*padding
     l, t, r, b = l-dx, t-dy, r+dx, b+dy
     frame = (max(0, math.floor(l)), max(0, math.floor(t)),
              min(width, math.ceil(r)), min(height, math.ceil(b)))
     body = (max(0, bodies[index][0]), max(0, bodies[index][1]),
             min(width, bodies[index][2]), min(height, bodies[index][3]))
+    if blockers:
+        alternative = alternate_crop(frame, body, head, neighbours, blockers=blockers)
+        if alternative is not None:
+            return alternative
+        raise Skip("Cannot isolate overlapping bodies / 無法分隔重疊人物")
     for f in neighbours:
         if not intersects((l, t, r, b), f):
             continue

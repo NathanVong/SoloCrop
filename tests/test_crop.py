@@ -22,9 +22,19 @@ class CroppingTests(unittest.TestCase):
         box = crop_box((100, 100), self.faces, 0, [self.people[0], (58, 12, 90, 87)], 0)
         self.assertEqual(box, (20, 10, 60, 100))
 
-    def test_unidentified_overlapping_body_is_skipped(self):
+    def test_unidentified_overlapping_body_can_be_excluded(self):
+        bodies = [self.people[0], (58, 12, 90, 87)]
+        self.assertEqual(crop_box((100, 100), self.faces[:1], 0, bodies, 0), (20, 10, 58, 100))
+
+    def test_unidentified_body_requiring_a_large_trim_is_skipped(self):
+        bodies = [self.people[0], (55, 12, 90, 87)]
         with self.assertRaises(Skip):
-            crop_box((100, 100), self.faces[:1], 0, [self.people[0], (58, 12, 90, 87)], 0)
+            crop_box((100, 100), self.faces[:1], 0, bodies, 0)
+
+    def test_unidentified_body_covering_target_face_is_skipped(self):
+        bodies = [self.people[0], (44, 18, 90, 87)]
+        with self.assertRaises(Skip):
+            crop_box((100, 100), self.faces[:1], 0, bodies, 0)
 
     def test_overlapping_boxes_require_mutual_preference(self):
         faces = [(44, 10, 56, 22), (76, 10, 88, 22)]

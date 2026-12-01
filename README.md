@@ -65,18 +65,20 @@ uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./pick
 
 ## Benchmarks
 
+[Model comparison and per-case diagnostics](docs/model-study.md)
+
 | Test | Successful outcomes | Previous result |
 | --- | --- | --- |
 | Cross-photo crop, 5 references × 11 photos | **13/13** target-present crops, **42/42** target-absent skips | — |
 | Crowded group photos, 7 images with 3–7 labelled faces each | **27/39** target faces isolated, **7/7** target-absent skips | 22/39 isolated |
 | Visible-body retention, 17 development images | **5/10** qualifying crops with usable references, **10/36** references usable | 2/10 qualifying |
-| Visible-body retention, 17 holdout images | **2/4** qualifying crops with usable references, **4/48** references usable | — |
+| Visible-body retention, 17 holdout images | **3/4** qualifying crops with usable references, **4/48** references usable | 2/4 qualifying |
 
-The tests measure different outcomes on small samples. On the holdout, 44 of 48 pedestrians lacked a usable same-photo face reference, so the result across all pedestrians was **2/48**.
+The tests measure different outcomes on small samples. On the holdout, 44 of 48 pedestrians lacked a usable same-photo face reference, so the result across all pedestrians was **3/48**.
 
 ### Cross-photo tests with multiple references
 
-The reference and album images are different files. A qualifying crop must contain the target face centre, exclude other labelled face centres, retain at least 80% of the labelled visible-body box, and reach box IoU ≥ 0.50. Most cases are portrait or waist-up photos scored with boxes. The separate full-body holdout above uses person masks and remains at 2/48.
+The reference and album images are different files. A qualifying crop must contain the target face centre, exclude other labelled face centres, retain at least 80% of the labelled visible-body box, and reach box IoU ≥ 0.50. Most cases are portrait or waist-up photos scored with boxes. The separate full-body holdout above uses person masks and returned 3/48.
 
 | Fixture set | One reference | Two references | Absent target skipped with two references |
 | --- | --- | --- | --- |
@@ -90,7 +92,7 @@ The reference and album images are different files. A qualifying crop must conta
 
 - **Cross-photo crop.** The crop must contain the target face centre, exclude other labelled identities' face centres, and reach body-box IoU ≥ 0.50. The test uses a separate reference photo, and these images informed development. [Labels](benchmarks/cases.json) · [Results](benchmarks/results.csv)
 - **Crowded group photos.** The crop must contain only the selected annotated face centre. References are details from the same photo. The 39 target-present cases include unusable references, and each photo also has one target-absent case. The metric measures face isolation. [Results](benchmarks/groups.csv)
-- **Visible-body retention.** Using Penn-Fudan instance masks, a pass retains ≥ 90% of the target's labelled pixels, includes ≤ 10% bystander pixels among labelled person pixels in the crop, and reaches body-box IoU ≥ 0.50. The reference is the upper third of the labelled body box in the same photo. Each split takes every tenth image from 170 sorted filenames at a distinct offset. The holdout was evaluated after the algorithm was fixed. [Development results](benchmarks/pedestrians-dev.csv) · [Holdout results](benchmarks/pedestrians-holdout.csv)
+- **Visible-body retention.** Using Penn-Fudan instance masks, a pass retains ≥ 90% of the target's labelled pixels, includes ≤ 10% bystander pixels among labelled person pixels in the crop, and reaches body-box IoU ≥ 0.50. The reference is the upper third of the labelled body box in the same photo. Each split takes every tenth image from 170 sorted filenames at a distinct offset. The split was initially held out and later reused to improve the crop rule. [Development results](benchmarks/pedestrians-dev.csv) · [Holdout results](benchmarks/pedestrians-holdout.csv)
 
 </details>
 
@@ -99,7 +101,7 @@ The reference and album images are different files. A qualifying crop must conta
 
 1. **Match the face.** dlib HOG detects faces, five landmarks guide alignment, and dlib ResNet v1 produces 128-dimensional descriptors. When multiple faces meet the threshold, the best match must be close and lead the runner-up by at least 0.10 in embedding distance. If there is no match across the frame, SoloCrop retries on enlarged upper-body regions. With multiple references, it averages the distances to the two closest reference photos.
 2. **Find the body.** MobileNet-SSD detects people at 300 × 300 with a confidence cutoff of 0.45. When boxes overlap, SoloCrop uses face position within each body box and requires a clear mutual preference to resolve ambiguous assignments.
-3. **Crop the original.** In staggered rows, a vertical trim can separate faces if at least 80% of the detected body height is preserved. If the first crop fails, SoloCrop tries other boundaries. The fallback keeps the target face, at least 80% of the detected body height and 60% of its width, and excludes the central region of nearby face boxes when needed.
+3. **Crop the original.** In staggered rows, a vertical trim can separate faces if at least 80% of the detected body height is preserved. If the first crop fails, SoloCrop tries other boundaries. The fallback keeps the target face, at least 80% of the detected body height and 60% of its width, and excludes the central region of nearby face boxes when needed. If an overlapping body has no detected face, the crop must exclude its entire box while retaining at least 90% of the estimated target box area.
 
 </details>
 

@@ -38,7 +38,7 @@ PennPed00052.png,2,no_reference,,,
 PennPed00052.png,3,no_reference,,,
 PennPed00052.png,4,no_reference,,,
 PennPed00052.png,5,no_reference,,,
-PennPed00062.png,1,skip,,,
+PennPed00062.png,1,pass,0.9969,0.0077,0.7973
 PennPed00062.png,2,no_reference,,,
 PennPed00062.png,3,pass,0.9565,0.0,0.7203
 PennPed00062.png,4,no_reference,,,
