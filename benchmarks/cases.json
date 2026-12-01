@@ -1,0 +1,23 @@
+{
+  "revision": "9f3061aaeed9a8756d2c970f5dfe066617a8281d",
+  "references": {
+    "Alex": "alex-lacamoire.png",
+    "Biden": "knn_examples/train/biden/biden2.jpg",
+    "Kit": "knn_examples/train/kit_harington/john2.jpeg",
+    "Obama": "obama.jpg",
+    "Rose": "knn_examples/train/rose_leslie/img2.jpg"
+  },
+  "photos": {
+    "knn_examples/test/alex_lacamoire1.jpg": {"Alex": [[0.50,0.30],[0.24,0.01,0.87,1]]},
+    "knn_examples/train/alex_lacamoire/img1.jpg": {"Alex": [[0.50,0.25],[0,0.01,1,1]]},
+    "knn_examples/test/johnsnow_test1.jpg": {"Kit": [[0.45,0.22],[0,0.08,1,1]]},
+    "knn_examples/train/kit_harington/john1.jpeg": {"Kit": [[0.62,0.22],[0.415,0.06,0.815,1]]},
+    "knn_examples/test/obama1.jpg": {"Obama": [[0.46,0.37],[0.025,0.04,0.82,1]]},
+    "obama2.jpg": {"Obama": [[0.50,0.35],[0,0.13,1,0.92]]},
+    "knn_examples/train/rose_leslie/img1.jpg": {"Rose": [[0.59,0.27],[0.33,0,0.885,1]]},
+    "lin-manuel-miranda.png": {},
+    "knn_examples/test/kit_with_rose.jpg": {"Kit": [[0.60,0.20],[0.43,0.03,0.99,1]], "Rose": [[0.23,0.22],[0.015,0.10,0.48,1]]},
+    "knn_examples/test/obama_and_biden.jpg": {"Biden": [[0.43,0.34],[0.06,0.09,0.56,1]], "Obama": [[0.62,0.31],[0.49,0.08,0.97,1]]},
+    "two_people.jpg": {"Obama": [[0.27,0.19],[0,0,0.50,1]], "Biden": [[0.77,0.19],[0.49,0.015,1,1]]}
+  }
+}

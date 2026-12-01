@@ -1,6 +1,46 @@
 # SoloCrop
 
-給 SoloCrop 一個相簿和一張單人參考照，它會在每張相片中尋找同一個人，以偵測到的人物範圍裁成獨立相片。站姿照會盡量保留頭到腳；半身照則保留畫面內可見的部分。
+用一張參考照，從整個相簿裁出同一個人。SoloCrop 在本機比對臉孔，再按畫面中可見的人物範圍裁切。適合從活動相片整理個人精選，也會保留原始相片供覆核。
+
+## 看看實際輸出
+
+![由 Eileen Collins 與 Grace Hopper 兩張肖像並排組成的示範輸入](docs/gallery/album/pair.jpg)
+
+| 選擇的參考照 | SoloCrop 實際輸出 |
+| --- | --- |
+| <img src="docs/gallery/collins-ref.jpg" alt="Collins 參考照" width="90"> | <img src="docs/gallery/collins/pair.jpg" alt="裁出的 Collins 太空衣肖像" width="225"> |
+| <img src="docs/gallery/hopper-ref.jpg" alt="Hopper 參考照" width="90"> | <img src="docs/gallery/hopper/pair.jpg" alt="裁出的 Hopper 海軍制服肖像" width="225"> |
+
+同一張輸入，只更換參考照。為方便重現，示例將兩張公開肖像並排，參考照取自各自原圖。下方準確率測試另外使用不同照片。攝影來源為 NASA 與美國海軍。[Collins 原圖說明](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) · [Hopper 原圖與授權](https://commons.wikimedia.org/wiki/File:Grace_Hopper.jpg)
+
+安裝後可在專案根目錄重現第一張輸出：
+
+```sh
+solocrop docs/gallery/album -r docs/gallery/collins-ref.jpg -o demo-output
+```
+
+## 模型與實測
+
+dlib 的 HOG 正面臉孔偵測器先定位臉孔，五點地標模型校正角度，再由 dlib ResNet v1 產生 128 維臉部特徵。預設接受歐氏距離 ≤ 0.52 的唯一匹配。OpenCV 執行 MobileNet-SSD（300 × 300），保留信心分數 ≥ 0.45 的人物框，再把裁切座標映回原始解析度。
+
+在 Linux 使用預設設定，將 5 位人物的參考照分別與 11 張測試照片配對，共 55 次。每張測試照片預先手標目標臉部中心與可見人物框。
+
+| 測量項目 | 結果 |
+| --- | --- |
+| 目標在場，成功比對到正確臉孔 | 11 / 13（85%） |
+| 目標在場，成功輸出合格裁圖 | 5 / 13（38%） |
+| 目標缺席，正確略過 | 42 / 42 |
+| 已輸出裁圖中符合評分條件 | 5 / 5 |
+
+合格裁圖須包含目標臉部中心、排除其他已標註人物的臉部中心，且與手標人物框的交並比（IoU）至少為 0.5。13 次目標在場的配對中，有 2 次未認出目標，另有 6 次認對臉後仍略過。樣本小，多次配對共用同一張照片；結果不足以推算一般相簿的命中率，亦未單獨驗證全身完整度。[逐例結果](benchmarks/results.csv) · [人工標註](benchmarks/cases.json)
+
+重跑測試需先安裝本專案，再取得固定版本的測試圖片：
+
+```sh
+git clone https://github.com/ageitgey/face_recognition.git face-fixtures
+git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
+python benchmarks/evaluate.py face-fixtures
+```
 
 ## 安裝
 
