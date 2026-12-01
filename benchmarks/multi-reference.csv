@@ -1,0 +1,137 @@
+photo,reference,present,reference_count,crop,iou,visible_box_coverage,skip_reason
+img4.jpg,Jolie,1,1,correct,0.8567,0.953,
+img4.jpg,Jolie,1,2,correct,0.8567,0.953,
+img4.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+img4.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+img5.jpg,Jolie,1,1,correct,0.9379,0.9788,
+img5.jpg,Jolie,1,2,correct,0.9379,0.9788,
+img5.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+img5.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+img6.jpg,Jolie,1,1,correct,1.0,1.0,
+img6.jpg,Jolie,1,2,correct,1.0,1.0,
+img6.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+img6.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+img7.jpg,Jolie,1,1,correct,0.9689,1.0,
+img7.jpg,Jolie,1,2,correct,0.9689,1.0,
+img7.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+img7.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+img10.jpg,Jolie,1,1,correct,0.9748,1.0,
+img10.jpg,Jolie,1,2,correct,0.9748,1.0,
+img10.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+img10.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+img11.jpg,Jolie,1,1,correct,0.98,1.0,
+img11.jpg,Jolie,1,2,correct,0.98,1.0,
+img11.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+img11.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+img53.jpg,Aniston,1,1,correct,0.8729,0.8888,
+img53.jpg,Aniston,1,2,correct,0.8729,0.8888,
+img53.jpg,Johansson,0,1,skip,,,No matching face / 沒有相符臉孔
+img53.jpg,Johansson,0,2,skip,,,No matching face / 沒有相符臉孔
+img54.jpg,Aniston,1,1,skip,,,Cannot isolate overlapping bodies / 無法分隔重疊人物
+img54.jpg,Aniston,1,2,skip,,,Cannot isolate overlapping bodies / 無法分隔重疊人物
+img54.jpg,Johansson,0,1,skip,,,No matching face / 沒有相符臉孔
+img54.jpg,Johansson,0,2,skip,,,No matching face / 沒有相符臉孔
+img55.jpg,Aniston,1,1,correct,0.84,0.9779,
+img55.jpg,Aniston,1,2,correct,0.84,0.9779,
+img55.jpg,Johansson,0,1,skip,,,No matching face / 沒有相符臉孔
+img55.jpg,Johansson,0,2,skip,,,No matching face / 沒有相符臉孔
+img56.jpg,Aniston,1,1,correct,0.9531,0.9641,
+img56.jpg,Aniston,1,2,correct,0.9531,0.9641,
+img56.jpg,Johansson,0,1,skip,,,No matching face / 沒有相符臉孔
+img56.jpg,Johansson,0,2,skip,,,No matching face / 沒有相符臉孔
+img47.jpg,Johansson,1,1,correct,0.9724,1.0,
+img47.jpg,Johansson,1,2,correct,0.9724,1.0,
+img47.jpg,Zuckerberg,0,1,skip,,,No matching face / 沒有相符臉孔
+img47.jpg,Zuckerberg,0,2,skip,,,No matching face / 沒有相符臉孔
+img48.jpg,Johansson,1,1,correct,0.9872,1.0,
+img48.jpg,Johansson,1,2,correct,0.9872,1.0,
+img48.jpg,Zuckerberg,0,1,skip,,,No matching face / 沒有相符臉孔
+img48.jpg,Zuckerberg,0,2,skip,,,No matching face / 沒有相符臉孔
+img49.jpg,Johansson,1,1,correct,0.9036,0.9535,
+img49.jpg,Johansson,1,2,correct,0.9036,0.9535,
+img49.jpg,Zuckerberg,0,1,skip,,,No matching face / 沒有相符臉孔
+img49.jpg,Zuckerberg,0,2,skip,,,No matching face / 沒有相符臉孔
+img50.jpg,Johansson,1,1,correct,0.99,1.0,
+img50.jpg,Johansson,1,2,correct,0.99,1.0,
+img50.jpg,Zuckerberg,0,1,skip,,,No matching face / 沒有相符臉孔
+img50.jpg,Zuckerberg,0,2,skip,,,No matching face / 沒有相符臉孔
+img51.jpg,Johansson,1,1,correct,0.5586,1.0,
+img51.jpg,Johansson,1,2,correct,0.5586,1.0,
+img51.jpg,Zuckerberg,0,1,skip,,,No matching face / 沒有相符臉孔
+img51.jpg,Zuckerberg,0,2,skip,,,No matching face / 沒有相符臉孔
+img15.jpg,Zuckerberg,1,1,correct,0.9227,1.0,
+img15.jpg,Zuckerberg,1,2,correct,0.9227,1.0,
+img15.jpg,Musk,0,1,skip,,,No matching face / 沒有相符臉孔
+img15.jpg,Musk,0,2,skip,,,No matching face / 沒有相符臉孔
+img57.jpg,Zuckerberg,1,1,correct,0.8741,0.9493,
+img57.jpg,Zuckerberg,1,2,correct,0.8741,0.9493,
+img57.jpg,Musk,0,1,skip,,,No matching face / 沒有相符臉孔
+img57.jpg,Musk,0,2,skip,,,No matching face / 沒有相符臉孔
+img58.jpg,Zuckerberg,1,1,correct,0.9377,1.0,
+img58.jpg,Zuckerberg,1,2,correct,0.9377,1.0,
+img58.jpg,Musk,0,1,skip,,,No matching face / 沒有相符臉孔
+img58.jpg,Musk,0,2,skip,,,No matching face / 沒有相符臉孔
+img67.jpg,Musk,1,1,correct,0.8906,1.0,
+img67.jpg,Musk,1,2,correct,0.8906,1.0,
+img67.jpg,Damon,0,1,skip,,,No matching face / 沒有相符臉孔
+img67.jpg,Damon,0,2,skip,,,No matching face / 沒有相符臉孔
+img31.jpg,Damon,1,1,incorrect,0.718,0.7213,
+img31.jpg,Damon,1,2,incorrect,0.718,0.7213,
+img31.jpg,DiCaprio,0,1,skip,,,No matching face / 沒有相符臉孔
+img31.jpg,DiCaprio,0,2,skip,,,No matching face / 沒有相符臉孔
+img32.jpg,Damon,1,1,correct,1.0,1.0,
+img32.jpg,Damon,1,2,correct,1.0,1.0,
+img32.jpg,DiCaprio,0,1,skip,,,No matching face / 沒有相符臉孔
+img32.jpg,DiCaprio,0,2,skip,,,No matching face / 沒有相符臉孔
+img33.jpg,Damon,1,1,correct,0.97,1.0,
+img33.jpg,Damon,1,2,correct,0.97,1.0,
+img33.jpg,DiCaprio,0,1,skip,,,No matching face / 沒有相符臉孔
+img33.jpg,DiCaprio,0,2,skip,,,No matching face / 沒有相符臉孔
+img36.jpg,DiCaprio,1,1,correct,0.7983,1.0,
+img36.jpg,DiCaprio,1,2,correct,0.7983,1.0,
+img36.jpg,Clooney,0,1,skip,,,No matching face / 沒有相符臉孔
+img36.jpg,Clooney,0,2,skip,,,No matching face / 沒有相符臉孔
+img37.jpg,DiCaprio,1,1,correct,0.8719,0.8719,
+img37.jpg,DiCaprio,1,2,correct,0.8719,0.8719,
+img37.jpg,Clooney,0,1,skip,,,No matching face / 沒有相符臉孔
+img37.jpg,Clooney,0,2,skip,,,No matching face / 沒有相符臉孔
+img40.jpg,Clooney,1,1,correct,0.8948,0.9067,
+img40.jpg,Clooney,1,2,correct,0.8948,0.9067,
+img40.jpg,Perry,0,1,skip,,,No matching face / 沒有相符臉孔
+img40.jpg,Perry,0,2,skip,,,No matching face / 沒有相符臉孔
+img41.jpg,Clooney,1,1,correct,0.951,1.0,
+img41.jpg,Clooney,1,2,correct,0.951,1.0,
+img41.jpg,Perry,0,1,skip,,,No matching face / 沒有相符臉孔
+img41.jpg,Perry,0,2,skip,,,No matching face / 沒有相符臉孔
+img44.jpg,Perry,1,1,correct,0.99,1.0,
+img44.jpg,Perry,1,2,correct,0.99,1.0,
+img44.jpg,Dorsey,0,1,skip,,,No matching face / 沒有相符臉孔
+img44.jpg,Dorsey,0,2,skip,,,No matching face / 沒有相符臉孔
+img45.jpg,Perry,1,1,correct,0.98,1.0,
+img45.jpg,Perry,1,2,correct,0.98,1.0,
+img45.jpg,Dorsey,0,1,skip,,,No matching face / 沒有相符臉孔
+img45.jpg,Dorsey,0,2,skip,,,No matching face / 沒有相符臉孔
+img46.jpg,Perry,1,1,correct,0.934,1.0,
+img46.jpg,Perry,1,2,correct,0.934,1.0,
+img46.jpg,Dorsey,0,1,skip,,,No matching face / 沒有相符臉孔
+img46.jpg,Dorsey,0,2,skip,,,No matching face / 沒有相符臉孔
+img59.jpg,Dorsey,1,1,correct,0.8472,1.0,
+img59.jpg,Dorsey,1,2,correct,0.8472,1.0,
+img59.jpg,Jolie,0,1,skip,,,No matching face / 沒有相符臉孔
+img59.jpg,Jolie,0,2,skip,,,No matching face / 沒有相符臉孔
+img61.jpg,Dorsey,1,1,correct,0.8471,1.0,
+img61.jpg,Dorsey,1,2,correct,0.8471,1.0,
+img61.jpg,Jolie,0,1,skip,,,No matching face / 沒有相符臉孔
+img61.jpg,Jolie,0,2,skip,,,No matching face / 沒有相符臉孔
+img62.jpg,Dorsey,1,1,skip,,,Cannot isolate overlapping bodies / 無法分隔重疊人物
+img62.jpg,Dorsey,1,2,skip,,,Cannot isolate overlapping bodies / 無法分隔重疊人物
+img62.jpg,Jolie,0,1,skip,,,No matching face / 沒有相符臉孔
+img62.jpg,Jolie,0,2,skip,,,No matching face / 沒有相符臉孔
+couple.jpg,Jolie,1,1,correct,0.8074,1.0,
+couple.jpg,Jolie,1,2,correct,0.8074,1.0,
+couple.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+couple.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔
+selfie-many-people.jpg,Jolie,1,1,correct,0.8114,0.8804,
+selfie-many-people.jpg,Jolie,1,2,correct,0.8114,0.8804,
+selfie-many-people.jpg,Aniston,0,1,skip,,,No matching face / 沒有相符臉孔
+selfie-many-people.jpg,Aniston,0,2,skip,,,No matching face / 沒有相符臉孔

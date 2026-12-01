@@ -1,6 +1,6 @@
 # SoloCrop
 
-**用一張參考照，從整個相簿裁出指定人物。**
+**用同一人的參考照，從整個相簿裁出指定人物。**
 
 [![CI 狀態](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml/badge.svg)](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) · [版本發行](https://github.com/NathanVong/SoloCrop/releases)
 
@@ -38,12 +38,26 @@ uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/l
 
 想先用內附照片練習，或學習如何處理自己的相簿？請看逐步教學。[指令教學](docs/usage.zh-Hant.md)
 
+### 用多張參考照
+
+準備同一人的兩至幾張清楚照片，可以包含正面和不同角度。每張參考照應只顯示一個可辨識的臉孔。
+
+```sh
+uvx --python 3.12 --from . solocrop "./album" -r "./front.jpg" -r "./angle.jpg" -o "./picks"
+```
+
+也可以把參考照放進同一個資料夾，一次指定。
+
+```sh
+uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./picks"
+```
+
 ## CLI 選項
 
 | 參數 | 預設 | 用途 |
 | --- | --- | --- |
 | `folder` | 必填 | 相簿目錄 |
-| `-r, --reference` | 必填 | 只有一個臉孔的參考照 |
+| `-r, --reference` | 必填 | 目標人物的參考照或資料夾，可重複指定 |
 | `-o, --output` | `<folder>/solocrop-output` | 輸出目錄 |
 | `--padding` | `0.04` | 每邊要求預留的比例 |
 | `--threshold` | `0.52` | 臉部距離上限。數值越小越嚴格。 |
@@ -60,6 +74,17 @@ uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/l
 
 這些小樣本測試衡量不同結果。保留集的 48 位行人中，有 44 位無法從原圖取得可用的參考臉，因此計入全體行人的合格數為 **2/48**。
 
+### 多張參考照的跨照片測試
+
+測試照片與參考照是不同檔案。合格裁圖須包含目標臉孔中心、排除其他已標註臉孔中心、保留至少 80% 的已標註可見人物框，且人物框 IoU 須達 0.50。這些照片多數是肖像或半身照，裁圖評分使用人物框。上方使用人物像素遮罩的獨立全身保留測試仍為 2/48。
+
+| 資料集 | 單張參考照 | 兩張參考照 | 兩張參考照時，目標缺席正確略過 |
+| --- | --- | --- | --- |
+| DeepFace 開發集，34 張、10 人 | 31/34 | 31/34 | 34/34 |
+| face_recognition 補充集，7 個案例、5 人 | 6/7 | 6/7 | 7/7 |
+
+[DeepFace 逐例結果](benchmarks/multi-reference.csv) · [補充集逐例結果](benchmarks/multi-reference-secondary.csv)
+
 <details>
 <summary>評分準則與逐例結果</summary>
 
@@ -72,7 +97,7 @@ uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/l
 <details>
 <summary>模型與裁切流程</summary>
 
-1. **比對臉孔。** dlib HOG 偵測臉孔，以五點地標對齊，再由 dlib ResNet v1 產生 128 維特徵。若多張臉符合門檻，最佳匹配必須夠接近參考照，且與次佳匹配的特徵距離至少相差 0.10。若整張照片找不到匹配，SoloCrop 會放大人物框上半部再找一次。
+1. **比對臉孔。** dlib HOG 偵測臉孔，以五點地標對齊，再由 dlib ResNet v1 產生 128 維特徵。若多張臉符合門檻，最佳匹配必須夠接近參考照，且與次佳匹配的特徵距離至少相差 0.10。若整張照片找不到匹配，SoloCrop 會放大人物框上半部再找一次。有多張參考照時，會取最接近的兩張參考照的平均距離。
 2. **定位身體。** MobileNet-SSD 以 300 × 300 解析度偵測人物，信心門檻為 0.45。人物框重疊時，SoloCrop 依臉孔在人物框中的位置配對，兩者須有明確的相互對應才會採用。
 3. **裁切原圖。** 前後排人物可用垂直裁切分隔臉孔，前提是能保留至少 80% 的偵測人物框高度。原裁切方法失敗時，會比較不同裁切邊界。備用裁切保留目標臉孔以及至少 80% 的人物框高度和 60% 的寬度，必要時避開旁人偵測臉框的中央區域。
 
@@ -87,6 +112,7 @@ uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/l
 git clone https://github.com/ageitgey/face_recognition.git face-fixtures
 git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
 python benchmarks/evaluate.py face-fixtures
+python benchmarks/multi_reference.py face-fixtures --cases benchmarks/multi-reference-secondary.json
 ```
 
 ```sh
@@ -100,6 +126,12 @@ git clone https://github.com/swallan/PennFudanPed.git pedestrian-fixtures
 git -C pedestrian-fixtures checkout ec1d4583fb436b14e2062587c8b28a5018668a5e
 python benchmarks/pedestrians.py pedestrian-fixtures
 python benchmarks/pedestrians.py pedestrian-fixtures --offset 5
+```
+
+```sh
+git clone https://github.com/serengil/deepface.git deepface-fixtures
+git -C deepface-fixtures checkout 632617bfae55a9cc4d100bfbb9535249954d57a8
+python benchmarks/multi_reference.py deepface-fixtures
 ```
 
 ```sh

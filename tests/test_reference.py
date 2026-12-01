@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from solocrop.vision import Detector
+from solocrop.vision import Detector, ReferenceSet
 
 
 class ReferenceTests(unittest.TestCase):
@@ -18,3 +18,24 @@ class ReferenceTests(unittest.TestCase):
     def test_clear_distance_margin_resolves_crowded_frame(self):
         ref = (np.array([0.0]),)
         self.assertEqual(Detector.matching_faces([np.array([0.32]), np.array([0.48])], ref, 0.52), [0])
+
+
+    def test_uses_two_distinct_reference_photos(self):
+        # The mirrored embedding is part of the first photo, not another vote.
+        primary = (np.array([0.0]), np.array([0.01]))
+        backup = (np.array([0.20]),)
+        reference = ReferenceSet((primary, backup))
+        features = [np.array([0.60])]
+        self.assertEqual(Detector.matching_faces(features, primary, 0.52), [])
+        self.assertEqual(Detector.matching_faces(features, reference, 0.52), [0])
+
+    def test_reference_photo_order_does_not_change_the_result(self):
+        a, b = (np.array([0.0]),), (np.array([0.20]),)
+        features = [np.array([0.10]), np.array([0.60])]
+        actual = Detector.matching_faces(features, ReferenceSet((a, b)), 0.52)
+        self.assertEqual(actual, Detector.matching_faces(features, ReferenceSet((b, a)), 0.52))
+
+
+    def test_a_close_alternate_is_not_enough_for_a_marginal_match(self):
+        photos = ((np.array([0.0]),), (np.array([0.037]),))
+        self.assertEqual(Detector.matching_faces([np.array([0.545])], ReferenceSet(photos), 0.52), [])

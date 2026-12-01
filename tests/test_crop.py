@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from PIL import Image
-from solocrop.cli import read_image, save_crop
+from solocrop.cli import read_image, reference_paths, save_crop
 from solocrop.vision import associated_body, crop_box, Skip
 
 
@@ -51,6 +51,15 @@ class CroppingTests(unittest.TestCase):
         body = [(10, 0, 75, 100)]
         with self.assertRaises(Skip):
             crop_box((100, 100), faces, 0, body, 0)
+
+    def test_reference_paths_expand_folders_and_deduplicate_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = root / "first.png", root / "second.jpg"
+            first.touch()
+            second.touch()
+            (root / "notes.txt").touch()
+            self.assertEqual(reference_paths([first, root]), (first.resolve(), second.resolve()))
 
     def test_exif_orientation_and_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:

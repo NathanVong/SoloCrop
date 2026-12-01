@@ -106,6 +106,23 @@ Start with the included six-person photo. Then use the same commands with your o
 2. Compare `picks-strict/group.jpg` with `picks-standing/group.jpg`. The default padding is `0.04`, which requests a 4% margin per side where space allows. A padding of `0` removes that extra margin. The default face threshold is `0.52`. Lowering it to `0.45` requires a closer match and can skip more photos.
 3. When testing other settings, choose a fresh `-o` folder. SoloCrop skips a file if a crop with that filename is already there.
 
+## Example 5 · Match the same person from several photos
+
+1. Choose a few photos of one person, such as a front view and a slight side view. Use photos with one clear, detectable face each.
+2. Pass one `-r` for each photo. Use a new output folder so you can compare the results with example 3.
+
+   ```sh
+   solocrop "My Photos" -r "front.jpg" -r "angle.jpg" -o "My Picks Multi"
+   ```
+
+3. If your references are together in `My References`, pass the folder path instead. SoloCrop reads supported photos directly inside that folder.
+
+   ```sh
+   solocrop "My Photos" -r "My References" -o "My Picks Folder"
+   ```
+
+4. Open the chosen output folder to review the crops. SoloCrop uses the reference set to find one person. If a reference has no unique detectable face, the terminal names the file so you can replace it and retry.
+
 ## Read the result
 
 | Message | What to check |

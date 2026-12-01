@@ -1,6 +1,6 @@
 # SoloCrop
 
-**Crop an album around one person using a single reference photo.**
+**Find and crop the same person across an album using their reference photos.**
 
 [![CI status](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml/badge.svg)](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) · [Releases](https://github.com/NathanVong/SoloCrop/releases)
 
@@ -38,12 +38,26 @@ Open `picks-left/group.jpg` to see the crop. To use your own photos, replace the
 
 Follow the step-by-step guide to install SoloCrop, crop the included photo, or run it on your own album. [Command guide](docs/usage.md)
 
+### Use multiple reference photos
+
+Choose a few clear photos of the same person, ideally showing different angles. Each reference should contain one detectable face.
+
+```sh
+uvx --python 3.12 --from . solocrop "./album" -r "./front.jpg" -r "./angle.jpg" -o "./picks"
+```
+
+You can also put the reference photos in one folder and pass its path.
+
+```sh
+uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./picks"
+```
+
 ## CLI options
 
 | Argument | Default | Purpose |
 | --- | --- | --- |
 | `folder` | Required | Album directory |
-| `-r, --reference` | Required | Reference photo with one face |
+| `-r, --reference` | Required | One photo or a folder of photos of the target. May be repeated. |
 | `-o, --output` | `<folder>/solocrop-output` | Output directory |
 | `--padding` | `0.04` | Requested margin on each side |
 | `--threshold` | `0.52` | Maximum face distance. Lower values are stricter. |
@@ -60,6 +74,17 @@ Follow the step-by-step guide to install SoloCrop, crop the included photo, or r
 
 The tests measure different outcomes on small samples. On the holdout, 44 of 48 pedestrians lacked a usable same-photo face reference, so the result across all pedestrians was **2/48**.
 
+### Cross-photo tests with multiple references
+
+The reference and album images are different files. A qualifying crop must contain the target face centre, exclude other labelled face centres, retain at least 80% of the labelled visible-body box, and reach box IoU ≥ 0.50. Most cases are portrait or waist-up photos scored with boxes. The separate full-body holdout above uses person masks and remains at 2/48.
+
+| Fixture set | One reference | Two references | Absent target skipped with two references |
+| --- | --- | --- | --- |
+| DeepFace development set, 34 photos and 10 people | 31/34 | 31/34 | 34/34 |
+| face_recognition secondary set, 7 cases and 5 people | 6/7 | 6/7 | 7/7 |
+
+[DeepFace results](benchmarks/multi-reference.csv) · [Secondary results](benchmarks/multi-reference-secondary.csv)
+
 <details>
 <summary>Scoring criteria and per-case results</summary>
 
@@ -72,7 +97,7 @@ The tests measure different outcomes on small samples. On the holdout, 44 of 48 
 <details>
 <summary>Models and crop selection</summary>
 
-1. **Match the face.** dlib HOG detects faces, five landmarks guide alignment, and dlib ResNet v1 produces 128-dimensional descriptors. When multiple faces meet the threshold, the best match must be close and lead the runner-up by at least 0.10 in embedding distance. If there is no match across the frame, SoloCrop retries on enlarged upper-body regions.
+1. **Match the face.** dlib HOG detects faces, five landmarks guide alignment, and dlib ResNet v1 produces 128-dimensional descriptors. When multiple faces meet the threshold, the best match must be close and lead the runner-up by at least 0.10 in embedding distance. If there is no match across the frame, SoloCrop retries on enlarged upper-body regions. With multiple references, it averages the distances to the two closest reference photos.
 2. **Find the body.** MobileNet-SSD detects people at 300 × 300 with a confidence cutoff of 0.45. When boxes overlap, SoloCrop uses face position within each body box and requires a clear mutual preference to resolve ambiguous assignments.
 3. **Crop the original.** In staggered rows, a vertical trim can separate faces if at least 80% of the detected body height is preserved. If the first crop fails, SoloCrop tries other boundaries. The fallback keeps the target face, at least 80% of the detected body height and 60% of its width, and excludes the central region of nearby face boxes when needed.
 
@@ -87,6 +112,7 @@ Run these commands from the repository root with SoloCrop installed in the activ
 git clone https://github.com/ageitgey/face_recognition.git face-fixtures
 git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
 python benchmarks/evaluate.py face-fixtures
+python benchmarks/multi_reference.py face-fixtures --cases benchmarks/multi-reference-secondary.json
 ```
 
 ```sh
@@ -100,6 +126,12 @@ git clone https://github.com/swallan/PennFudanPed.git pedestrian-fixtures
 git -C pedestrian-fixtures checkout ec1d4583fb436b14e2062587c8b28a5018668a5e
 python benchmarks/pedestrians.py pedestrian-fixtures
 python benchmarks/pedestrians.py pedestrian-fixtures --offset 5
+```
+
+```sh
+git clone https://github.com/serengil/deepface.git deepface-fixtures
+git -C deepface-fixtures checkout 632617bfae55a9cc4d100bfbb9535249954d57a8
+python benchmarks/multi_reference.py deepface-fixtures
 ```
 
 ```sh

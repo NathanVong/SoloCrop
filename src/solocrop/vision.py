@@ -1,5 +1,6 @@
 """Match a face, then select the detected body that contains it."""
 import math
+from dataclasses import dataclass
 import cv2
 import dlib
 from PIL import ImageOps
@@ -8,6 +9,23 @@ import numpy as np
 
 class Skip(ValueError):
     """A photo cannot be cropped confidently."""
+
+
+@dataclass(frozen=True)
+class ReferenceSet:
+    """Embeddings grouped by physical reference photo."""
+
+    photos: tuple[tuple[np.ndarray, ...], ...]
+
+
+def resolve_matches(distances, threshold):
+    matches = [i for i, distance in enumerate(distances) if distance <= threshold]
+    if len(matches) > 1:
+        first, second = sorted(matches, key=distances.__getitem__)[:2]
+        # Require both a close match and a clear lead in a crowded frame.
+        if distances[first] < min(0.40, threshold * 0.8) and distances[second] - distances[first] >= 0.10:
+            return [first]
+    return matches
 
 
 def intersects(a, b):
@@ -167,14 +185,23 @@ class Detector:
 
     @staticmethod
     def matching_faces(features, reference, threshold):
+        if isinstance(reference, ReferenceSet):
+            if not features:
+                return []
+            distances = [
+                [min(np.linalg.norm(vector - descriptor) for descriptor in photo)
+                 for vector in features]
+                for photo in reference.photos
+            ]
+            nearest = np.partition(distances, 1, axis=0)[:2]
+            # Use two independent photos so one unusually close reference
+            # cannot carry a marginal match on its own.
+            scores = nearest.mean(axis=0)
+            return resolve_matches(scores, threshold)
+
         for descriptor in reference:
-            distances = [np.linalg.norm(vec-descriptor) for vec in features]
-            matches = [i for i, distance in enumerate(distances) if distance <= threshold]
-            if len(matches) > 1:
-                first, second = sorted(matches, key=distances.__getitem__)[:2]
-                # Require both a close match and a clear lead in a crowded frame.
-                if distances[first] < min(0.40, threshold * 0.8) and distances[second] - distances[first] >= 0.10:
-                    return [first]
+            distances = [np.linalg.norm(vec - descriptor) for vec in features]
+            matches = resolve_matches(distances, threshold)
             if matches:
                 return matches
         return []

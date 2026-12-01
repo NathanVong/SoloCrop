@@ -1,0 +1,35 @@
+{
+  "revision": "9f3061aaeed9a8756d2c970f5dfe066617a8281d",
+  "dataset": "examples",
+  "references": {
+    "Alex": [
+      "alex-lacamoire.png",
+      "knn_examples/train/alex_lacamoire/img1.jpg"
+    ],
+    "Biden": [
+      "knn_examples/train/biden/biden2.jpg",
+      "biden.jpg"
+    ],
+    "Kit": [
+      "knn_examples/train/kit_harington/john2.jpeg",
+      "knn_examples/train/kit_harington/john1.jpeg"
+    ],
+    "Obama": [
+      "obama.jpg",
+      "obama2.jpg"
+    ],
+    "Rose": [
+      "knn_examples/train/rose_leslie/img2.jpg",
+      "knn_examples/train/rose_leslie/img1.jpg"
+    ]
+  },
+  "photos": [
+    ["knn_examples/test/alex_lacamoire1.jpg", "Alex", [0.5, 0.3], [0.24, 0.01, 0.87, 1], []],
+    ["knn_examples/test/johnsnow_test1.jpg", "Kit", [0.45, 0.22], [0, 0.08, 1, 1], []],
+    ["knn_examples/test/obama1.jpg", "Obama", [0.46, 0.37], [0.025, 0.04, 0.82, 1], []],
+    ["knn_examples/test/kit_with_rose.jpg", "Kit", [0.6, 0.2], [0.43, 0.03, 0.99, 1], [[0.23, 0.22]]],
+    ["knn_examples/test/kit_with_rose.jpg", "Rose", [0.23, 0.22], [0.015, 0.1, 0.48, 1], [[0.6, 0.2]]],
+    ["knn_examples/test/obama_and_biden.jpg", "Biden", [0.43, 0.34], [0.06, 0.09, 0.56, 1], [[0.62, 0.31]]],
+    ["knn_examples/test/obama_and_biden.jpg", "Obama", [0.62, 0.31], [0.49, 0.08, 0.97, 1], [[0.43, 0.34]]]
+  ]
+}

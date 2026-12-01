@@ -6,7 +6,7 @@ import cv2
 from PIL import Image, ImageOps
 
 from .models import prepare
-from .vision import Detector, Skip
+from .vision import Detector, ReferenceSet, Skip
 
 FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 
@@ -30,18 +30,41 @@ def save_crop(photo, dest):
             raise
 
 
+def reference_paths(inputs):
+    paths = []
+    for entry in inputs:
+        entry = entry.resolve(strict=True)
+        if entry.is_dir():
+            photos = sorted(p for p in entry.iterdir() if p.is_file() and p.suffix.lower() in FORMATS)
+            if not photos:
+                raise ValueError(f"No supported photos in reference folder / 參考資料夾內沒有支援的相片：{entry}")
+            paths.extend(p.resolve(strict=True) for p in photos)
+        elif entry.is_file():
+            paths.append(entry)
+        else:
+            raise ValueError(f"Reference must be a photo or folder / 參考路徑須為相片或資料夾：{entry}")
+    return tuple(dict.fromkeys(paths))
+
+
 def run(args):
     source = args.folder.resolve(strict=True)
     output = (args.output or source / "solocrop-output").resolve()
     if not source.is_dir() or output == source:
         raise ValueError("Choose a photo folder and a separate output directory / 請提供相片資料夾，並選用另一個輸出目錄")
-    ref = args.reference.resolve(strict=True)
+    references = reference_paths(args.reference)
+    excluded = set(references)
     files = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() in FORMATS
-                   and p.resolve() != ref)
+                   and p.resolve() not in excluded)
     if not files:
         raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
     detector = Detector(prepare(args.model_dir))
-    reference = detector.reference(read_image(ref))
+    descriptors = []
+    for path in references:
+        try:
+            descriptors.append(detector.reference(read_image(path)))
+        except (ValueError, OSError, RuntimeError, Image.DecompressionBombError) as err:
+            raise ValueError(f"{path}: {err}") from err
+    reference = descriptors[0] if len(descriptors) == 1 else ReferenceSet(tuple(descriptors))
     output.mkdir(parents=True, exist_ok=True)
     saved = skipped = errors = 0
     for path in files:
@@ -74,7 +97,8 @@ def main(argv=None):
                 stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Crop a folder of photos around a reference person. / 依照參考人物裁切整個資料夾的相片。")
     parser.add_argument("folder", type=Path, help="Photo folder / 相片資料夾")
-    parser.add_argument("--reference", "-r", required=True, type=Path, help="Single-person reference photo / 單人參考照")
+    parser.add_argument("--reference", "-r", required=True, action="append", type=Path,
+                        help="Reference photo or folder for one person (repeatable) / 同一人的參考照或資料夾（可重複指定）")
     parser.add_argument("--output", "-o", type=Path, help="Output directory (default: solocrop-output inside the photo folder) / 輸出資料夾（預設為輸入目錄下的 solocrop-output）")
     parser.add_argument("--padding", type=float, default=0.04, help="Margin per side (default: 0.04) / 每邊留白比例（預設 0.04）")
     parser.add_argument("--threshold", type=float, default=0.52, help="Maximum face distance; smaller is stricter (default: 0.52) / 臉孔比對距離上限，越小越嚴格（預設 0.52）")
