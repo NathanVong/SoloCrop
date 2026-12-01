@@ -1,0 +1,47 @@
+photo,target_index,result
+2007_007763.jpg,0,isolated
+2007_007763.jpg,1,isolated
+2007_007763.jpg,2,isolated
+2007_007763.jpg,3,isolated
+2007_007763.jpg,4,isolated
+2007_007763.jpg,5,isolated
+2007_007763.jpg,6,unusable reference
+2007_007763.jpg,absent,skip: No matching face / 沒有相符臉孔
+2008_002079.jpg,0,isolated
+2008_002079.jpg,1,isolated
+2008_002079.jpg,2,isolated
+2008_002079.jpg,3,unusable reference
+2008_002079.jpg,4,isolated
+2008_002079.jpg,5,isolated
+2008_002079.jpg,absent,skip: No matching face / 沒有相符臉孔
+2008_001322.jpg,0,isolated
+2008_001322.jpg,1,isolated
+2008_001322.jpg,2,isolated
+2008_001322.jpg,absent,skip: No matching face / 沒有相符臉孔
+2008_002470.jpg,0,isolated
+2008_002470.jpg,1,isolated
+2008_002470.jpg,2,isolated
+2008_002470.jpg,3,isolated
+2008_002470.jpg,4,isolated
+2008_002470.jpg,5,isolated
+2008_002470.jpg,absent,skip: No matching face / 沒有相符臉孔
+2008_002506.jpg,0,isolated
+2008_002506.jpg,1,isolated
+2008_002506.jpg,2,skip: No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
+2008_002506.jpg,absent,skip: No matching face / 沒有相符臉孔
+2008_004176.jpg,0,isolated
+2008_004176.jpg,1,isolated
+2008_004176.jpg,2,isolated
+2008_004176.jpg,3,isolated
+2008_004176.jpg,4,isolated
+2008_004176.jpg,5,isolated
+2008_004176.jpg,6,isolated
+2008_004176.jpg,absent,skip: No matching face / 沒有相符臉孔
+2008_007676.jpg,0,isolated
+2008_007676.jpg,1,isolated
+2008_007676.jpg,2,isolated
+2008_007676.jpg,3,isolated
+2008_007676.jpg,4,isolated
+2008_007676.jpg,5,isolated
+2008_007676.jpg,6,unusable reference
+2008_007676.jpg,absent,skip: No matching face / 沒有相符臉孔

@@ -4,6 +4,8 @@
 
 ## English
 
+SoloCrop v0.3.0 adds the Mask R-CNN pipeline as an optional mode. [End-to-end cutout benchmark](../README.md#transparent-cutouts-versus-rectangular-crops)
+
 On the v0.2.0 crowded-photo benchmark, 12 of 39 targets failed. Six could not be separated with a rectangle, three had an ambiguous or missing body box, and three had an unusable reference. The three failures on the 34-photo multi-reference benchmark involved crop geometry or body coverage.
 
 ### Drop-in detector experiments
@@ -32,6 +34,8 @@ Mask R-CNN used TorchVision COCO weights with a minimum image side of 512 px, ma
 The most promising model change is to use instance masks after identity matching for crowded scenes. The result with known identities leaves face matching on small, hidden, and rear-facing subjects unresolved. [Penn-Fudan fixtures](https://github.com/swallan/PennFudanPed/tree/ec1d4583fb436b14e2062587c8b28a5018668a5e) · [Mask R-CNN](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.detection.maskrcnn_resnet50_fpn_v2.html) · [YOLO11](https://docs.ultralytics.com/models/yolo11/)
 
 ## 繁體中文
+
+SoloCrop v0.3.0 把 Mask R-CNN 加為選用模式。[透明去背端到端測試](../README.zh-Hant.md#透明去背與矩形裁切比較)
 
 在 v0.2.0 的密集合照測試中，39 個目標有 12 個失敗。6 個無法用矩形分隔，3 個找不到唯一的人物框，3 個沒有可用參考照。34 張多參考照測試中，3 個未合格案例都涉及裁切範圍或人物保留量。
 

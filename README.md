@@ -107,6 +107,16 @@ The reference and album images are different files. A qualifying crop must conta
 
 [DeepFace results](benchmarks/multi-reference.csv) · [Secondary results](benchmarks/multi-reference-secondary.csv)
 
+### Transparent cutouts versus rectangular crops
+
+| End-to-end evaluation | Rectangle | Cutout |
+| --- | ---: | ---: |
+| Crowded face isolation with same-photo references | 27/39 | **35/39** |
+| Cross-photo cases with bystanders and two independent references | 6/9 | 6/9 |
+| Penn-Fudan visible-person pixel retention | 3/48 | **4/48** |
+
+On Penn-Fudan, all 4 people with a usable reference passed the cutout pixel-retention test, with the other 44 people included in the denominator. The 9 cross-photo cases use the box criteria above and require the target face centre to stay visible and the labelled bystander face centres to be transparent. [Crowded results](benchmarks/cutout-groups.csv) · [Cross-photo results](benchmarks/cutout-cross-crowds.csv) · [Secondary results](benchmarks/cutout-secondary.csv) · [Pedestrian results](benchmarks/cutout-pedestrians.csv)
+
 <details>
 <summary>Scoring criteria and per-case results</summary>
 
@@ -154,6 +164,15 @@ python benchmarks/pedestrians.py pedestrian-fixtures --offset 5
 git clone https://github.com/serengil/deepface.git deepface-fixtures
 git -C deepface-fixtures checkout 632617bfae55a9cc4d100bfbb9535249954d57a8
 python benchmarks/multi_reference.py deepface-fixtures
+```
+
+After installing the cutout extra, reproduce the transparent-output scores.
+
+```sh
+python benchmarks/groups.py dlib-fixtures/examples/faces --cutout
+python benchmarks/multi_reference.py deepface-fixtures --cutout --with-bystanders
+python benchmarks/multi_reference.py face-fixtures --cutout --cases benchmarks/multi-reference-secondary.json
+python benchmarks/pedestrians.py pedestrian-fixtures --offset 5 --cutout
 ```
 
 ```sh

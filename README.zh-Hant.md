@@ -107,6 +107,16 @@ solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cut
 
 [DeepFace 逐例結果](benchmarks/multi-reference.csv) · [補充集逐例結果](benchmarks/multi-reference-secondary.csv)
 
+### 透明去背與矩形裁切比較
+
+| 端到端測試 | 矩形裁切 | 透明去背 |
+| --- | ---: | ---: |
+| 密集合照，從同一張相片擷取參考照，評估臉孔分隔 | 27/39 | **35/39** |
+| 有旁人的跨照片案例，使用兩張獨立參考照 | 6/9 | 6/9 |
+| Penn-Fudan 行人，評估可見人物像素 | 3/48 | **4/48** |
+
+Penn-Fudan 有 4 位行人可以取得可用參考臉，透明去背的 4 次都達到像素保留標準。其餘 44 位計入分母。跨照片的 9 個案例使用上方的框評分準則，並只在目標臉孔中心未被去除、旁人臉孔中心均變為透明時合格。[合照逐例結果](benchmarks/cutout-groups.csv) · [跨照片結果](benchmarks/cutout-cross-crowds.csv) · [補充結果](benchmarks/cutout-secondary.csv) · [行人結果](benchmarks/cutout-pedestrians.csv)
+
 <details>
 <summary>評分準則與逐例結果</summary>
 
@@ -154,6 +164,15 @@ python benchmarks/pedestrians.py pedestrian-fixtures --offset 5
 git clone https://github.com/serengil/deepface.git deepface-fixtures
 git -C deepface-fixtures checkout 632617bfae55a9cc4d100bfbb9535249954d57a8
 python benchmarks/multi_reference.py deepface-fixtures
+```
+
+安裝透明去背的選用套件後，可重跑兩種輸出比較。
+
+```sh
+python benchmarks/groups.py dlib-fixtures/examples/faces --cutout
+python benchmarks/multi_reference.py deepface-fixtures --cutout --with-bystanders
+python benchmarks/multi_reference.py face-fixtures --cutout --cases benchmarks/multi-reference-secondary.json
+python benchmarks/pedestrians.py pedestrian-fixtures --offset 5 --cutout
 ```
 
 ```sh
