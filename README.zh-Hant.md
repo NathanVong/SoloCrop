@@ -6,7 +6,7 @@
 
 [English](README.md) · [繁體中文](README.zh-Hant.md)
 
-[示範](#示範) · [快速開始](#快速開始) · [CLI 選項](#cli-選項) · [實測結果](#實測結果)
+[示範](#示範) · [快速開始](#快速開始) · [指令教學](docs/usage.zh-Hant.md) · [CLI 選項](#cli-選項) · [實測結果](#實測結果)
 
 照片留在你的裝置上。SoloCrop 在 CPU 上執行，支援 Linux、macOS 和 Windows。CLI 訊息先顯示英文，再顯示繁體中文。
 
@@ -32,40 +32,7 @@ uvx --python 3.12 --from git+https://github.com/NathanVong/SoloCrop.git solocrop
 - **輸出** · 將成功裁切的照片儲存到 `./picks`，保留原圖和既有輸出。
 - **首次執行** · 下載約 49 MiB 的模型並核對校驗碼。之後可離線使用。
 
-<details>
-<summary>從本機儲存庫安裝</summary>
-
-在已下載的專案目錄內使用 64 位元 Python 3.12，並確認平台有相容的 dlib-bin 與 OpenCV wheel 套件。
-
-**macOS / Linux**
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install .
-.venv/bin/solocrop "./album" -r "./reference.jpg" -o "./picks"
-```
-
-**Windows PowerShell**
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\solocrop.exe ".\album" -r ".\reference.jpg" -o ".\picks"
-```
-
-</details>
-
-<details>
-<summary>重現示範</summary>
-
-確認已安裝的 CLI 可透過 PATH 執行，然後在專案根目錄使用兩張參考照。
-
-```sh
-solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-left
-solocrop docs/gallery/six/album -r docs/gallery/six/standing.png -o picks-standing
-```
-
-</details>
+想先用內附照片練習，或學習如何處理自己的相簿？請看逐步教學。[指令教學](docs/usage.zh-Hant.md)
 
 ## CLI 選項
 

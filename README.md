@@ -6,7 +6,7 @@
 
 [English](README.md) · [繁體中文](README.zh-Hant.md)
 
-[Demo](#demo) · [Quick start](#quick-start) · [CLI options](#cli-options) · [Benchmarks](#benchmarks)
+[Demo](#demo) · [Quick start](#quick-start) · [Command guide](docs/usage.md) · [CLI options](#cli-options) · [Benchmarks](#benchmarks)
 
 Photos stay on your device. SoloCrop runs on CPU and supports Linux, macOS, and Windows. CLI messages show English first, followed by Traditional Chinese.
 
@@ -32,40 +32,7 @@ uvx --python 3.12 --from git+https://github.com/NathanVong/SoloCrop.git solocrop
 - **Output** · Saves successful crops to `./picks` and preserves source photos and existing outputs.
 - **First run** · Downloads about 49 MiB of models and verifies their checksums. Later runs can work offline.
 
-<details>
-<summary>Install from a local checkout</summary>
-
-In the cloned repository, use 64-bit Python 3.12 with compatible dlib-bin and OpenCV wheels.
-
-**macOS / Linux**
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install .
-.venv/bin/solocrop "./album" -r "./reference.jpg" -o "./picks"
-```
-
-**Windows PowerShell**
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\solocrop.exe ".\album" -r ".\reference.jpg" -o ".\picks"
-```
-
-</details>
-
-<details>
-<summary>Reproduce the demo</summary>
-
-From the repository root, with the installed CLI on your PATH, run the two reference selections.
-
-```sh
-solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-left
-solocrop docs/gallery/six/album -r docs/gallery/six/standing.png -o picks-standing
-```
-
-</details>
+Follow the step-by-step guide to install SoloCrop, crop the included photo, or run it on your own album. [Command guide](docs/usage.md)
 
 ## CLI options
 
