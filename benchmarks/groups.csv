@@ -1,35 +1,35 @@
 photo,target_index,result
-2007_007763.jpg,0,skip: Multiple matching faces / 多張臉孔符合參考照
-2007_007763.jpg,1,skip: Multiple matching faces / 多張臉孔符合參考照
+2007_007763.jpg,0,skip: Cannot separate faces / 無法分隔重疊臉孔
+2007_007763.jpg,1,skip: Cannot separate faces / 無法分隔重疊臉孔
 2007_007763.jpg,2,isolated
-2007_007763.jpg,3,skip: Multiple matching faces / 多張臉孔符合參考照
-2007_007763.jpg,4,skip: Multiple matching faces / 多張臉孔符合參考照
-2007_007763.jpg,5,skip: Cannot separate faces / 無法分隔重疊臉孔
+2007_007763.jpg,3,isolated
+2007_007763.jpg,4,isolated
+2007_007763.jpg,5,skip: Too little of the body would remain / 可保留的人物高度不足
 2007_007763.jpg,6,unusable reference
 2007_007763.jpg,absent,skip: No matching face / 沒有相符臉孔
-2008_002079.jpg,0,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
+2008_002079.jpg,0,skip: Cannot separate faces / 無法分隔重疊臉孔
 2008_002079.jpg,1,isolated
 2008_002079.jpg,2,isolated
 2008_002079.jpg,3,unusable reference
-2008_002079.jpg,4,skip: Cannot separate faces / 無法分隔重疊臉孔
-2008_002079.jpg,5,skip: Cannot separate faces / 無法分隔重疊臉孔
+2008_002079.jpg,4,skip: Too little of the body would remain / 可保留的人物高度不足
+2008_002079.jpg,5,isolated
 2008_002079.jpg,absent,skip: No matching face / 沒有相符臉孔
 2008_001322.jpg,0,isolated
 2008_001322.jpg,1,isolated
 2008_001322.jpg,2,isolated
 2008_001322.jpg,absent,skip: No matching face / 沒有相符臉孔
-2008_002470.jpg,0,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
+2008_002470.jpg,0,isolated
 2008_002470.jpg,1,isolated
-2008_002470.jpg,2,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
+2008_002470.jpg,2,isolated
 2008_002470.jpg,3,isolated
-2008_002470.jpg,4,skip: Cannot separate faces / 無法分隔重疊臉孔
-2008_002470.jpg,5,skip: Cannot separate faces / 無法分隔重疊臉孔
+2008_002470.jpg,4,skip: Too little of the body would remain / 可保留的人物高度不足
+2008_002470.jpg,5,skip: Too little of the body would remain / 可保留的人物高度不足
 2008_002470.jpg,absent,skip: No matching face / 沒有相符臉孔
-2008_002506.jpg,0,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
+2008_002506.jpg,0,isolated
 2008_002506.jpg,1,isolated
 2008_002506.jpg,2,isolated
 2008_002506.jpg,absent,skip: No matching face / 沒有相符臉孔
-2008_004176.jpg,0,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
+2008_004176.jpg,0,isolated
 2008_004176.jpg,1,skip: Cannot separate faces / 無法分隔重疊臉孔
 2008_004176.jpg,2,skip: Cannot separate faces / 無法分隔重疊臉孔
 2008_004176.jpg,3,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
@@ -37,11 +37,11 @@ photo,target_index,result
 2008_004176.jpg,5,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
 2008_004176.jpg,6,isolated
 2008_004176.jpg,absent,skip: No matching face / 沒有相符臉孔
-2008_007676.jpg,0,skip: Multiple matching faces / 多張臉孔符合參考照
-2008_007676.jpg,1,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
-2008_007676.jpg,2,skip: Multiple matching faces / 多張臉孔符合參考照
+2008_007676.jpg,0,skip: Too little of the body would remain / 可保留的人物高度不足
+2008_007676.jpg,1,isolated
+2008_007676.jpg,2,isolated
 2008_007676.jpg,3,isolated
 2008_007676.jpg,4,skip: No unique body for the face / 無法將臉孔對應到唯一的人物框
-2008_007676.jpg,5,skip: Cannot separate faces / 無法分隔重疊臉孔
+2008_007676.jpg,5,isolated
 2008_007676.jpg,6,unusable reference
 2008_007676.jpg,absent,skip: No matching face / 沒有相符臉孔

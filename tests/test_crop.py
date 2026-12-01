@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 from solocrop.cli import read_image, save_crop
-from solocrop.vision import crop_box, Skip
+from solocrop.vision import associated_body, crop_box, Skip
 
 
 class CroppingTests(unittest.TestCase):
@@ -25,6 +25,21 @@ class CroppingTests(unittest.TestCase):
     def test_unidentified_overlapping_body_is_skipped(self):
         with self.assertRaises(Skip):
             crop_box((100, 100), self.faces[:1], 0, [self.people[0], (58, 12, 90, 87)], 0)
+
+    def test_overlapping_boxes_require_mutual_preference(self):
+        faces = [(44, 10, 56, 22), (76, 10, 88, 22)]
+        bodies = [(20, 0, 80, 100), (45, 0, 115, 100)]
+        self.assertEqual(associated_body(faces, 0, bodies), 0)
+        with self.assertRaises(Skip):
+            associated_body(faces, 0, [bodies[0], bodies[0]])
+
+    def test_vertical_trim_can_preserve_standing_subject(self):
+        faces = [(40, 10, 55, 25), (40, 88, 55, 99)]
+        body = [(20, 0, 80, 100)]
+        self.assertEqual(crop_box((100, 100), faces, 0, body, 0), (20, 0, 80, 88))
+        faces[1] = (40, 50, 55, 65)
+        with self.assertRaises(Skip):
+            crop_box((100, 100), faces, 0, body, 0)
 
     def test_exif_orientation_and_existing_output(self):
         with tempfile.TemporaryDirectory() as directory:

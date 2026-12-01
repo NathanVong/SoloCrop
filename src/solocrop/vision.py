@@ -14,14 +14,34 @@ def intersects(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+def face_offset(face, body):
+    """Distance to the upper-centre of a body, in box-relative coordinates."""
+    l, t, r, b = body
+    x, y = (face[0]+face[2])/2, (face[1]+face[3])/2
+    if not (l <= x < r and t <= y < b):
+        return math.inf
+    return math.hypot((x-l)/(r-l) - 0.5, (y-t)/(b-t) - 0.15)
+
+
+def associated_body(faces, target, bodies):
+    ranked = sorted((face_offset(faces[target], box), i) for i, box in enumerate(bodies))
+    candidates = [(cost, i) for cost, i in ranked if math.isfinite(cost)]
+    if len(candidates) == 1:
+        return candidates[0][1]
+    if candidates:
+        cost, i = candidates[0]
+        # Resolve overlapping boxes only when face and body favour each other.
+        alternative = min((face_offset(face, bodies[i]) for j, face in enumerate(faces)
+                           if j != target), default=math.inf)
+        if cost + 0.10 < min(candidates[1][0], alternative):
+            return i
+    raise Skip("No unique body for the face / 無法將臉孔對應到唯一的人物框")
+
+
 def crop_box(size, faces, target, bodies, padding):
     width, height = size
     head = faces[target]
-    cx, cy = (head[0] + head[2]) / 2, (head[1] + head[3]) / 2
-    candidates = [i for i, (l, t, r, b) in enumerate(bodies) if l <= cx < r and t <= cy < b]
-    if len(candidates) != 1:
-        raise Skip("No unique body for the face / 無法將臉孔對應到唯一的人物框")
-    index = candidates[0]
+    index = associated_body(faces, target, bodies)
     l, t, r, b = bodies[index]
     l, t, r, b = min(l, head[0]), min(t, head[1]), max(r, head[2]), max(b, head[3])
     others = [box for i, box in enumerate(bodies) if i != index]
@@ -52,8 +72,17 @@ def crop_box(size, faces, target, bodies, padding):
             l = max(l, math.ceil(f[2]))
         elif head[2] <= f[0]:
             r = min(r, math.floor(f[0]))
+        elif f[3] <= head[1]:
+            t = max(t, math.ceil(f[3]))
+        elif head[3] <= f[1]:
+            b = min(b, math.floor(f[1]))
         else:
             raise Skip("Cannot separate faces / 無法分隔重疊臉孔")
+    # Preserve most of the visible body height in staggered rows.
+    body_top = max(0, bodies[index][1])
+    body_bottom = min(height, bodies[index][3])
+    if min(b, body_bottom) - max(t, body_top) < 0.8 * (body_bottom - body_top):
+        raise Skip("Too little of the body would remain / 可保留的人物高度不足")
     return max(0, math.floor(l)), max(0, math.floor(t)), min(width, math.ceil(r)), min(height, math.ceil(b))
 
 
@@ -89,20 +118,58 @@ class Detector:
     @staticmethod
     def matching_faces(features, reference, threshold):
         for descriptor in reference:
-            matches = [i for i, vec in enumerate(features) if np.linalg.norm(vec-descriptor) <= threshold]
+            distances = [np.linalg.norm(vec-descriptor) for vec in features]
+            matches = [i for i, distance in enumerate(distances) if distance <= threshold]
+            if len(matches) > 1:
+                first, second = sorted(matches, key=distances.__getitem__)[:2]
+                # Require both a close match and a clear lead in a crowded frame.
+                if distances[first] < min(0.40, threshold * 0.8) and distances[second] - distances[first] >= 0.10:
+                    return [first]
             if matches:
                 return matches
         return []
 
-    def crop(self, image, reference, threshold, padding):
-        faces, features = self.embeddings(image)
-        matches = self.matching_faces(features, reference, threshold)
-        if len(matches) != 1:
-            raise Skip("No matching face / 沒有相符臉孔" if not matches else "Multiple matching faces / 多張臉孔符合參考照")
+    def body_boxes(self, image):
         blob = cv2.dnn.blobFromImage(np.asarray(image), 0.007843, (300, 300),
                                      (127.5, 127.5, 127.5), swapRB=True)
         self.people.setInput(blob)
         coords = np.array(image.size * 2)
-        bodies = [row[3:7] * coords for row in self.people.forward().reshape(-1, 7)
+        return [row[3:7] * coords for row in self.people.forward().reshape(-1, 7)
                   if int(row[1]) == 15 and row[2] >= 0.45]
+
+    def recover_small_faces(self, image, bodies, faces, features):
+        # A person proposal limits the cost of a second, higher-resolution pass.
+        for left, top, right, bottom in bodies:
+            w, h = right - left, bottom - top
+            l = max(0, math.floor(left - 0.1*w))
+            t = max(0, math.floor(top - 0.1*h))
+            r = min(image.width, math.ceil(right + 0.1*w))
+            b = min(image.height, math.ceil(top + 0.55*h))
+            if r <= l or b <= t:
+                continue
+            scale = min(3.0, 480 / max(r-l, b-t))
+            if scale <= 1:
+                continue
+            patch = image.crop((l, t, r, b)).resize((round((r-l)*scale), round((b-t)*scale)))
+            sx, sy = (r-l)/patch.width, (b-t)/patch.height
+            boxes, vectors = self.embeddings(patch)
+            for (x1, y1, x2, y2), vector in zip(boxes, vectors):
+                face = (l+x1*sx, t+y1*sy, l+x2*sx, t+y2*sy)
+                cx, cy = (face[0]+face[2])/2, (face[1]+face[3])/2
+                if not (left <= cx < right and top <= cy < bottom):
+                    continue
+                if any(x <= cx < xx and y <= cy < yy for x, y, xx, yy in faces):
+                    continue
+                faces.append(face)
+                features.append(vector)
+
+    def crop(self, image, reference, threshold, padding):
+        faces, features = self.embeddings(image)
+        bodies = self.body_boxes(image)
+        matches = self.matching_faces(features, reference, threshold)
+        if not matches:
+            self.recover_small_faces(image, bodies, faces, features)
+            matches = self.matching_faces(features, reference, threshold)
+        if len(matches) != 1:
+            raise Skip("No matching face / 沒有相符臉孔" if not matches else "Multiple matching faces / 多張臉孔符合參考照")
         return crop_box(image.size, faces, matches[0], bodies, padding)

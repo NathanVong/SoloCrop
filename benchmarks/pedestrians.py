@@ -1,0 +1,67 @@
+"""Score body retention and bystander inclusion against Penn-Fudan instance masks."""
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from solocrop.cli import read_image
+from solocrop.models import prepare
+from solocrop.vision import Detector, Skip
+
+
+def evaluate(folder, model_dir, offset):
+    detector = Detector(prepare(model_dir))
+    # Sample by filename, before checking face visibility or running detection.
+    images = sorted((folder / "PNGImages").glob("*.png"))
+    if len(images) != 170:
+        raise ValueError(f"Expected the 170 Penn-Fudan PNG images, found {len(images)}")
+    for path in images[offset::10]:
+        image = read_image(path)
+        with Image.open(folder / "PedMasks" / f"{path.stem}_mask.png") as mask:
+            labels = np.array(mask)
+        for label in np.unique(labels[labels > 0]):
+            rows, cols = np.where(labels == label)
+            x, y = int(cols.min()), int(rows.min())
+            right, bottom = int(cols.max()) + 1, int(rows.max()) + 1
+            head = image.crop((x, y, right, y + max(1, (bottom-y)//3)))
+            # Enlarging a small reference is allowed for every pedestrian.
+            enlarged = head.resize((head.width * 2, head.height * 2))
+            faces, _ = detector.embeddings(enlarged)
+            if len(faces) == 1:
+                l, t, r, b = faces[0]
+                fx, fy = int(x + (l+r)/4), int(y + (t+b)/4)
+                usable = 0 <= fx < image.width and 0 <= fy < image.height and labels[fy, fx] == label
+            else:
+                usable = False
+            if not usable:
+                yield path.name, label, "no_reference", "", "", ""
+                continue
+            ref = detector.reference(enlarged)
+            try:
+                l, t, r, b = detector.crop(image, ref, 0.52, 0.04)
+            except Skip:
+                yield path.name, label, "skip", "", "", ""
+                continue
+            region = labels[t:b, l:r]
+            kept = np.count_nonzero(region == label)
+            retention = kept / len(rows)
+            contamination = 1 - kept / max(1, np.count_nonzero(region))
+            shared = max(0, min(r, right)-max(l, x)) * max(0, min(b, bottom)-max(t, y))
+            iou = shared / ((r-l)*(b-t) + (right-x)*(bottom-y) - shared)
+            passed = retention >= 0.90 and contamination <= 0.10 and iou >= 0.50
+            yield path.name, label, "pass" if passed else "partial", round(retention, 4), round(contamination, 4), round(iou, 4)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--model-dir", type=Path, default=Path.home()/".solocrop/models")
+    parser.add_argument("--offset", type=int, choices=(0, 5), default=0,
+                        help="0 selects development photos; 5 selects the disjoint holdout")
+    args = parser.parse_args()
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["photo", "instance", "result", "target_retention", "bystander_foreground_fraction", "body_iou"])
+    writer.writerows(evaluate(args.folder, args.model_dir, args.offset))
