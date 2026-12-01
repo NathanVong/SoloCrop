@@ -67,6 +67,13 @@ def run(args):
 
 
 def main(argv=None):
+    # Redirected Windows streams can default to a legacy code page.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and stream.encoding:
+            try:
+                "繁體中文".encode(stream.encoding)
+            except UnicodeEncodeError:
+                stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Crop a folder of photos around a reference person. / 依照參考人物裁切整個資料夾的相片。")
     parser.add_argument("folder", type=Path, help="Photo folder / 相片資料夾")
     parser.add_argument("--reference", "-r", required=True, type=Path, help="Single-person reference photo / 單人參考照")
