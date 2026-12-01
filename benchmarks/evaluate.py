@@ -36,10 +36,7 @@ def evaluate(checkout, model_dir):
     detector = Detector(prepare(model_dir))
     references = {}
     for name, file in cases["references"].items():
-        _, vectors = detector.embeddings(read_image(examples / file))
-        if len(vectors) != 1:
-            raise ValueError(f"{file}: expected one reference face, got {len(vectors)}")
-        references[name] = vectors[0]
+        references[name] = detector.reference(read_image(examples / file))
 
     for path, labels in cases["photos"].items():
         photo = read_image(examples / path)
@@ -47,7 +44,7 @@ def evaluate(checkout, model_dir):
         faces, features = detector.embeddings(photo)
         for name, ref in references.items():
             label = labels.get(name)
-            hits = [box / scale for box, vec in zip(faces, features) if np.linalg.norm(vec-ref) <= 0.52]
+            hits = [faces[i] / scale for i in detector.matching_faces(features, ref, 0.52)]
             face_ok = bool(label and len(hits) == 1 and contains(hits[0], label[0]))
             overlap = ""
             try:

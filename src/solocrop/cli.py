@@ -41,9 +41,7 @@ def run(args):
     if not files:
         raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
     detector = Detector(prepare(args.model_dir))
-    _, vectors = detector.embeddings(read_image(ref))
-    if len(vectors) != 1:
-        raise ValueError(f"Expected one reference face; detected {len(vectors)} / 參考照須有一張可辨識的臉孔，目前偵測到 {len(vectors)} 張")
+    reference = detector.reference(read_image(ref))
     output.mkdir(parents=True, exist_ok=True)
     saved = skipped = errors = 0
     for path in files:
@@ -52,7 +50,7 @@ def run(args):
             if dest.exists():
                 raise Skip("Output already exists / 輸出檔已存在")
             photo = read_image(path)
-            box = detector.crop(photo, vectors[0], args.threshold, args.padding)
+            box = detector.crop(photo, reference, args.threshold, args.padding)
             save_crop(photo.crop(box), dest)
             print(f"Saved / 已輸出 {dest}")
             saved += 1

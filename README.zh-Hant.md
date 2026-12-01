@@ -1,69 +1,30 @@
 # SoloCrop
 
-[English](README.md) · 繁體中文
+[English](README.md) · [繁體中文](README.zh-Hant.md)
 
-用一張參考照，從整個相簿裁出同一個人。SoloCrop 在本機比對臉孔，再按畫面中可見的人物範圍裁切。適合從活動相片整理個人精選，也會保留原始相片供覆核。
+提供一張單人參考照，即可從整個相簿裁出同一人。照片在本機 CPU 上處理。CLI 先顯示英文，再顯示繁體中文。
 
-## 多人合照實例
+## 六人合照，兩種人物選擇
 
-![同一張真實合照](docs/gallery/group/input.jpg)
+![六人合照原圖](docs/gallery/six/album/group.jpg)
 
-| 以左方人物為目標 | 以右方人物為目標 |
+| 參考照 | CLI 輸出 |
 | --- | --- |
-| ![左方人物輸出](docs/gallery/group-obama/input.jpg) | ![右方人物輸出](docs/gallery/group-biden/input.jpg) |
+| ![坐著的人](docs/gallery/six/left.png) | ![坐著的人的裁圖](docs/gallery/six/left/group.jpg) |
+| ![站著的人](docs/gallery/six/standing.png) | ![站著的人的裁圖](docs/gallery/six/standing/group.jpg) |
 
-兩張裁圖使用不同參考照與相同預設設定。當人物框重疊，工具會盡量保留目標人物的高度，並收窄左右邊界以排除旁人的臉。矩形仍可能留下旁人的衣袖，或裁掉目標張開的手臂。[照片來源](https://github.com/ageitgey/face_recognition/tree/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples)
+兩張參考照都取自原圖，方便重現人物選擇。矩形裁圖仍可能保留旁人的手臂或衣物。照片 2008_002470 來自 PASCAL VOC 2011，收錄於 dlib 的人臉示例。[來源及標註](https://github.com/davisking/dlib/tree/a7b38a1f12fda2e99f207d501ff9c8a5d040b90f/examples/faces)
 
-## 看看實際輸出
+## 快速開始
 
-![由 Eileen Collins 與 Grace Hopper 兩張肖像並排組成的示範輸入](docs/gallery/album/pair.jpg)
+在已下載的專案目錄內使用 64 位元 Python 3.12，並確認平台有相容的 dlib-bin 與 OpenCV wheel 套件。
 
-| 選擇的參考照 | SoloCrop 實際輸出 |
-| --- | --- |
-| <img src="docs/gallery/collins-ref.jpg" alt="Collins 參考照" width="90"> | <img src="docs/gallery/collins/pair.jpg" alt="裁出的 Collins 太空衣肖像" width="225"> |
-| <img src="docs/gallery/hopper-ref.jpg" alt="Hopper 參考照" width="90"> | <img src="docs/gallery/hopper/pair.jpg" alt="裁出的 Hopper 海軍制服肖像" width="225"> |
-
-同一張輸入，只更換參考照。為方便重現，示例將兩張公開肖像並排，參考照取自各自原圖。下方準確率測試另外使用不同照片。攝影來源為 NASA 與美國海軍。[Collins 原圖說明](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut) · [Hopper 原圖與授權](https://commons.wikimedia.org/wiki/File:Grace_Hopper.jpg)
-
-安裝後可在專案根目錄重現第一張輸出：
-
-```sh
-solocrop docs/gallery/album -r docs/gallery/collins-ref.jpg -o demo-output
-```
-
-## 模型與實測
-
-dlib 的 HOG 正面臉孔偵測器先定位臉孔，五點地標模型校正角度，再由 dlib ResNet v1 產生 128 維臉部特徵。預設接受歐氏距離 ≤ 0.52 的唯一匹配。OpenCV 執行 MobileNet-SSD（300 × 300），保留信心分數 ≥ 0.45 的人物框，再把裁切座標映回原始解析度。
-
-在 Linux 使用預設設定，將 5 位人物的參考照分別與 11 張測試照片配對，共 55 次。每張測試照片預先手標目標臉部中心與可見人物框。
-
-| 測量項目 | 結果 |
-| --- | --- |
-| 目標在場，成功比對到正確臉孔 | 11 / 13（85%） |
-| 目標在場，成功輸出合格裁圖 | 11 / 13（84.6%） |
-| 目標缺席，正確略過 | 42 / 42 |
-| 已輸出裁圖中符合評分條件 | 11 / 11 |
-
-合格裁圖須包含目標臉部中心、排除其他已標註人物的臉部中心，且與手標人物框的交並比（IoU）至少為 0.5。13 次目標在場的配對中，有 2 次未認出目標，其餘 11 次成功輸出。三張有多位人物的照片各指定兩位目標，6 次均合格。此組照片曾用於開發裁切規則。樣本小，多次配對共用同一張照片；結果不足以推算一般相簿的命中率，亦未單獨驗證全身完整度。[逐例結果](benchmarks/results.csv) · [人工標註](benchmarks/cases.json)
-
-重跑測試需先安裝本專案，再取得固定版本的測試圖片：
-
-```sh
-git clone https://github.com/ageitgey/face_recognition.git face-fixtures
-git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
-python benchmarks/evaluate.py face-fixtures
-```
-
-## 安裝
-
-建議使用 64 位元 Python 3.12。在專案目錄執行以下指令。
-
-**macOS 或 Linux**
+**macOS / Linux**
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/solocrop "./旅行相簿" --reference "./參考照.jpg"
+.venv/bin/solocrop "./album" -r "./reference.jpg" -o "./picks"
 ```
 
 **Windows PowerShell**
@@ -71,38 +32,48 @@ python3 -m venv .venv
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\solocrop.exe ".\旅行相簿" --reference ".\參考照.jpg"
+.\.venv\Scripts\solocrop.exe ".\album" -r ".\reference.jpg" -o ".\picks"
 ```
 
-上述指令直接使用虛擬環境中的執行檔。以下簡寫適用於已啟用虛擬環境的終端機。安裝依賴需要適用於該作業系統、CPU 架構和 Python 版本的 dlib-bin 與 OpenCV 套件。
+參考照須有一張清楚的臉孔。SoloCrop 掃描相簿第一層的 JPEG、PNG 和靜態 WebP，校正 EXIF 方向，保留原圖和既有輸出。首次執行會下載約 49 MiB 模型並核對校驗碼，之後可離線使用。
 
-## 使用方式
+| 選項 | 預設 | 用途 |
+| --- | --- | --- |
+| `-o, --output` | `album/solocrop-output` | 輸出目錄 |
+| `--padding` | `0.04` | 每邊的留白比例 |
+| `--threshold` | `0.52` | 臉部距離上限，越小越嚴格 |
+| `--model-dir` | `~/.solocrop/models` | 模型快取目錄 |
+
+啟用虛擬環境後，可重現以上示例：
 
 ```sh
-solocrop "./旅行相簿" -r "./參考照.jpg" -o "./人物精選"
+solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-left
+solocrop docs/gallery/six/album -r docs/gallery/six/standing.png -o picks-standing
 ```
 
-選一張只有目標人物、五官清晰的正面照。工具會處理資料夾第一層的 JPEG、PNG 和靜態 WebP，自動校正 EXIF 方向。預設輸出到相簿內的 `solocrop-output`，保留原檔名。參考照若在輸入目錄內會被略過。工具保留原圖與既有輸出；要比較設定，請指定新的輸出資料夾。
+## 模型與實測表現
 
-| 選項 | 用途 |
-| --- | --- |
-| `--padding 0.04` | 每邊預留人物寬或高的 4%。若留白會帶入其他已偵測人物，會縮回人物框。 |
-| `--threshold 0.52` | 容許的臉部特徵距離上限。調低可減少誤認，也可能略過更多相片。 |
-| `--model-dir PATH` | 指定模型快取目錄，預設在使用者目錄下的 `.solocrop/models`。 |
+dlib HOG 偵測臉孔，以五點地標對齊，再由 dlib ResNet v1 產生 128 維特徵。MobileNet-SSD 以 300 × 300 解析度偵測人物，信心門檻為 0.45。SoloCrop 在原圖解析度上裁切。
 
-第一次使用會從上游下載約 49 MiB 模型檔，核對 SHA-256 後快取。之後可離線處理，照片與臉部比對均留在本機。
+最初只要身體框重疊便略過。改為收窄左右邊界以排除旁人的臉後，多保留了六張裁圖（5/13 → 11/13）。現在若原始參考照無匹配，會用原照和水平翻轉參考照的平均特徵重試，沿用相同距離門檻。原有匹配優先，歧義匹配會略過。
 
-## 裁切與略過條件
+| 測試 | 目標在場 | 目標缺席 |
+| --- | --- | --- |
+| 開發集，5 位參考人物 × 11 張照片 | 13/13 合格裁圖 | 42/42 略過 |
+| 密集合照，7 張各有 3–7 張已標註臉孔的照片 | 12/39 成功單獨保留目標臉孔 | 7/7 略過 |
 
-SoloCrop 用 dlib 找出臉孔並比對參考照，再用 MobileNet-SSD 找出對應的人物框，從原始解析度裁切。若找不到唯一相符的臉、臉孔無法對應到唯一人物框，或無法在保留目標臉孔時分隔旁人臉孔，工具會列出原因並略過該張。這是矩形裁切，會保留框內背景。側臉、遮擋、遠距離小臉或漏偵測可能影響結果。
+開發集使用不同照片作參考。合格裁圖須包含目標臉孔中心、排除其他已標註人物的臉孔中心，且人物框交並比 IoU ≥ 0.50。這些照片曾用於開發。[標註](benchmarks/cases.json) · [結果](benchmarks/results.csv)
 
-每次執行會列出輸出、略過與錯誤張數。正常完成（含略過）回傳 0，讀寫或模型錯誤回傳 1，參數格式錯誤回傳 2。
+密集合照測試遍歷每張已標註臉孔，無法使用的參考照也計入分母；每張相片另測一位缺席人物。參考照裁自同一張相。成功代表裁圖只包含所選的已標註臉孔中心。此測試衡量人物分隔，未測量跨照片辨認或全身完整度，成功率不能直接與開發集比較。[逐人物結果](benchmarks/groups.csv)
 
-## 開發
+## 重現測試
 
 ```sh
-python -m pip install -e .
+git clone https://github.com/ageitgey/face_recognition.git face-fixtures
+git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
+python benchmarks/evaluate.py face-fixtures
+git clone https://github.com/davisking/dlib.git dlib-fixtures
+git -C dlib-fixtures checkout a7b38a1f12fda2e99f207d501ff9c8a5d040b90f
+python benchmarks/groups.py dlib-fixtures/examples/faces
 python -m unittest discover -s tests -v
 ```
-
-GitHub Actions 設有 Linux、macOS 與 Windows 三個測試工作。模型來源與授權請參閱上游專案。[dlib-models](https://github.com/davisking/dlib-models) · [MobileNet-SSD](https://github.com/chuanqi305/MobileNet-SSD)

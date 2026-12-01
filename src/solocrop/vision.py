@@ -2,6 +2,7 @@
 import math
 import cv2
 import dlib
+from PIL import ImageOps
 import numpy as np
 
 
@@ -75,9 +76,27 @@ class Detector:
             boxes.append(tuple(v / scale for v in (rect.left(), rect.top(), rect.right()+1, rect.bottom()+1)))
         return boxes, features
 
+    def reference(self, image):
+        _, vectors = self.embeddings(image)
+        if len(vectors) != 1:
+            raise ValueError(f"Expected one reference face; detected {len(vectors)} / 參考照須有一張可辨識的臉孔，目前偵測到 {len(vectors)} 張")
+        original = vectors[0]
+        _, flipped = self.embeddings(ImageOps.mirror(image))
+        if len(flipped) == 1 and np.linalg.norm(original - flipped[0]) <= 0.52:
+            return (original, (original + flipped[0]) / 2)
+        return (original,)
+
+    @staticmethod
+    def matching_faces(features, reference, threshold):
+        for descriptor in reference:
+            matches = [i for i, vec in enumerate(features) if np.linalg.norm(vec-descriptor) <= threshold]
+            if matches:
+                return matches
+        return []
+
     def crop(self, image, reference, threshold, padding):
         faces, features = self.embeddings(image)
-        matches = [i for i, vec in enumerate(features) if np.linalg.norm(vec-reference) <= threshold]
+        matches = self.matching_faces(features, reference, threshold)
         if len(matches) != 1:
             raise Skip("No matching face / 沒有相符臉孔" if not matches else "Multiple matching faces / 多張臉孔符合參考照")
         blob = cv2.dnn.blobFromImage(np.asarray(image), 0.007843, (300, 300),

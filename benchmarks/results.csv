@@ -1,10 +1,10 @@
 reference,photo,present,face_matches,correct_face,crop,iou,skip_reason
-Alex,knn_examples/test/alex_lacamoire1.jpg,1,0,0,skip,,No matching face / 沒有相符臉孔
+Alex,knn_examples/test/alex_lacamoire1.jpg,1,1,1,correct,0.899,
 Biden,knn_examples/test/alex_lacamoire1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
 Kit,knn_examples/test/alex_lacamoire1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
 Obama,knn_examples/test/alex_lacamoire1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
 Rose,knn_examples/test/alex_lacamoire1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
-Alex,knn_examples/train/alex_lacamoire/img1.jpg,1,0,0,skip,,No matching face / 沒有相符臉孔
+Alex,knn_examples/train/alex_lacamoire/img1.jpg,1,1,1,correct,0.99,
 Biden,knn_examples/train/alex_lacamoire/img1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
 Kit,knn_examples/train/alex_lacamoire/img1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
 Obama,knn_examples/train/alex_lacamoire/img1.jpg,0,0,0,skip,,No matching face / 沒有相符臉孔
