@@ -9,11 +9,13 @@ from PIL import Image
 
 from solocrop.cli import read_image
 from solocrop.models import prepare
+from solocrop.segmentation import Segmenter, matched_matte
 from solocrop.vision import Detector, Skip
 
 
-def evaluate(folder, model_dir, offset):
-    detector = Detector(prepare(model_dir))
+def evaluate(folder, model_dir, offset, cutout=False):
+    detector = Detector(prepare(model_dir, include_body=not cutout))
+    segmenter = Segmenter(model_dir) if cutout else None
     # Sample by filename, before checking face visibility or running detection.
     images = sorted((folder / "PNGImages").glob("*.png"))
     if len(images) != 170:
@@ -22,6 +24,7 @@ def evaluate(folder, model_dir, offset):
         image = read_image(path)
         with Image.open(folder / "PedMasks" / f"{path.stem}_mask.png") as mask:
             labels = np.array(mask)
+        predictions = None
         for label in np.unique(labels[labels > 0]):
             rows, cols = np.where(labels == label)
             x, y = int(cols.min()), int(rows.min())
@@ -41,11 +44,18 @@ def evaluate(folder, model_dir, offset):
                 continue
             ref = detector.reference(enlarged)
             try:
-                l, t, r, b = detector.crop(image, ref, 0.52, 0.04)
+                if cutout:
+                    if predictions is None:
+                        predictions = segmenter.predict(image)
+                    matte = matched_matte(image, detector, ref, 0.52, predictions)
+                    l, t, r, b = matte.getbbox()
+                    region = labels[np.asarray(matte) != 0]
+                else:
+                    l, t, r, b = detector.crop(image, ref, 0.52, 0.04)
+                    region = labels[t:b, l:r]
             except Skip:
                 yield path.name, label, "skip", "", "", ""
                 continue
-            region = labels[t:b, l:r]
             kept = np.count_nonzero(region == label)
             retention = kept / len(rows)
             contamination = 1 - kept / max(1, np.count_nonzero(region))
@@ -61,7 +71,8 @@ if __name__ == "__main__":
     parser.add_argument("--model-dir", type=Path, default=Path.home()/".solocrop/models")
     parser.add_argument("--offset", type=int, choices=(0, 5), default=0,
                         help="0 selects development photos; 5 selects the disjoint holdout")
+    parser.add_argument("--cutout", action="store_true")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["photo", "instance", "result", "target_retention", "bystander_foreground_fraction", "body_iou"])
-    writer.writerows(evaluate(args.folder, args.model_dir, args.offset))
+    writer.writerows(evaluate(args.folder, args.model_dir, args.offset, args.cutout))

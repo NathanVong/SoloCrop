@@ -11,28 +11,33 @@ import numpy as np
 from evaluate import area, contains, iou
 from solocrop.cli import read_image
 from solocrop.models import prepare
+from solocrop.segmentation import Segmenter, matched_matte
 from solocrop.vision import Detector, ReferenceSet, Skip
 
 
-def evaluate(checkout, model_dir, manifest):
+def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False):
     cases = json.loads(manifest.read_text())
     revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
     if revision != cases["revision"]:
         raise ValueError(f"Expected fixture revision {cases['revision']}")
     photos = checkout / cases["dataset"]
-    detector = Detector(prepare(model_dir))
-    references = {
-        name: tuple(detector.reference(read_image(photos / path)) for path in paths)
-        for name, paths in cases["references"].items()
-    }
-    names = list(references)
+    detector = Detector(prepare(model_dir, include_body=not cutout))
+    segmenter = Segmenter(model_dir) if cutout else None
+    references = {}
+    names = list(cases["references"])
     present_identities = {}
     for filename, person, *_ in cases["photos"]:
         present_identities.setdefault(filename, set()).add(person)
 
+    last_filename = None
     for filename, target, face, box, *bystanders in cases["photos"]:
         other_centers = bystanders[0] if bystanders else []
-        image = read_image(photos / filename)
+        if with_bystanders and not other_centers:
+            continue
+        if filename != last_filename:
+            image = read_image(photos / filename)
+            predictions = segmenter.predict(image) if segmenter else None
+            last_filename = filename
         scale = np.array(image.size * 2)
         start = names.index(target)
         absent = next(
@@ -40,12 +45,26 @@ def evaluate(checkout, model_dir, manifest):
             if names[(start + offset) % len(names)] not in present_identities[filename]
         )
         for person in (target, absent):
+            if person not in references:
+                references[person] = tuple(
+                    detector.reference(read_image(photos / path)) for path in cases["references"][person]
+                )
             portraits = references[person]
             for size, ref in (("1", portraits[0]), ("2", ReferenceSet(portraits))):
                 present = person == target
                 overlap, coverage, detail = "", "", ""
                 try:
-                    crop = np.array(detector.crop(image, ref, 0.52, 0.04)) / scale
+                    if cutout:
+                        matte = matched_matte(image, detector, ref, 0.52, predictions)
+                        crop = np.array(matte.getbbox()) / scale
+
+                        def includes(point):
+                            return matte.getpixel((int(point[0] * image.width), int(point[1] * image.height)))
+                    else:
+                        crop = np.array(detector.crop(image, ref, 0.52, 0.04)) / scale
+
+                        def includes(point):
+                            return contains(crop, point)
                     if present:
                         overlap = iou(crop, box)
                         shared = (
@@ -53,8 +72,8 @@ def evaluate(checkout, model_dir, manifest):
                             min(crop[2], box[2]), min(crop[3], box[3]),
                         )
                         coverage = area(shared) / area(box)
-                    correct = present and overlap >= 0.5 and coverage >= 0.8 and contains(crop, face)
-                    correct = correct and not any(contains(crop, other) for other in other_centers)
+                    correct = present and overlap >= 0.5 and coverage >= 0.8 and includes(face)
+                    correct = correct and not any(includes(other) for other in other_centers)
                     outcome = "correct" if correct else "incorrect"
                 except Skip as err:
                     outcome, detail = "skip", str(err)
@@ -68,7 +87,10 @@ if __name__ == "__main__":
     parser.add_argument("checkout", type=Path)
     parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models")
     parser.add_argument("--cases", type=Path, default=Path(__file__).with_name("multi-reference.json"))
+    parser.add_argument("--cutout", action="store_true")
+    parser.add_argument("--with-bystanders", action="store_true",
+                        help="Only score photos with annotated bystander faces")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["photo", "reference", "present", "reference_count", "crop", "iou", "visible_box_coverage", "skip_reason"])
-    writer.writerows(evaluate(args.checkout, args.model_dir, args.cases))
+    writer.writerows(evaluate(args.checkout, args.model_dir, args.cases, args.cutout, args.with_bystanders))

@@ -6,7 +6,7 @@
 
 [English](README.md) · [繁體中文](README.zh-Hant.md)
 
-[示範](#示範) · [快速開始](#快速開始) · [指令教學](docs/usage.zh-Hant.md) · [CLI 選項](#cli-選項) · [實測結果](#實測結果)
+[示範](#示範) · [快速開始](#快速開始) · [指令教學](docs/usage.zh-Hant.md) · [透明去背](#透明去背) · [CLI 選項](#cli-選項) · [實測結果](#實測結果)
 
 照片留在你的裝置上。SoloCrop 在 CPU 上執行，支援 Linux、macOS 和 Windows。CLI 訊息先顯示英文，再顯示繁體中文。
 
@@ -52,6 +52,25 @@ uvx --python 3.12 --from . solocrop "./album" -r "./front.jpg" -r "./angle.jpg" 
 uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./picks"
 ```
 
+## 透明去背
+
+加上 `--cutout`，SoloCrop 會在辨認目標人物後用 Mask R-CNN 去除背景，並輸出透明 PNG。下圖由六人合照示例產生。前景人物擋住的部分仍會留空。
+
+![只保留六人合照中站著的目標人物，背景透明](docs/gallery/six/cutout/standing.png)
+
+在已啟用的 Python 3.12 環境中，從專案根目錄安裝選用套件。Linux 和 Windows 可先使用 PyTorch 的 CPU 套件來源。macOS 可從第二個安裝區塊開始。
+
+```sh
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+```
+
+```sh
+python -m pip install ".[cutout]"
+solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cutouts
+```
+
+結果是 `cutouts/group.jpg.png`。初次去背會額外下載約 177 MiB 的 Mask R-CNN 模型，下載後可離線使用。相同的多參考照參數仍可搭配 `--cutout`。
+
 ## CLI 選項
 
 | 參數 | 預設 | 用途 |
@@ -61,6 +80,7 @@ uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./pick
 | `-o, --output` | `<folder>/solocrop-output` | 輸出目錄 |
 | `--padding` | `0.04` | 每邊要求預留的比例 |
 | `--threshold` | `0.52` | 臉部距離上限。數值越小越嚴格。 |
+| `--cutout` | 關閉 | 輸出透明 PNG |
 | `--model-dir` | `~/.solocrop/models` | 模型快取目錄 |
 
 ## 實測結果

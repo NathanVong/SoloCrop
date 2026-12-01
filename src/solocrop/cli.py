@@ -57,7 +57,12 @@ def run(args):
                    and p.resolve() not in excluded)
     if not files:
         raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
-    detector = Detector(prepare(args.model_dir))
+    segmenter = None
+    if args.cutout:
+        from .segmentation import Segmenter
+
+        segmenter = Segmenter(args.model_dir)
+    detector = Detector(prepare(args.model_dir, include_body=not args.cutout))
     descriptors = []
     for path in references:
         try:
@@ -68,13 +73,16 @@ def run(args):
     output.mkdir(parents=True, exist_ok=True)
     saved = skipped = errors = 0
     for path in files:
-        dest = output / path.name
+        dest = output / (f"{path.name}.png" if segmenter else path.name)
         try:
             if dest.exists():
                 raise Skip("Output already exists / 輸出檔已存在")
             photo = read_image(path)
-            box = detector.crop(photo, reference, args.threshold, args.padding)
-            save_crop(photo.crop(box), dest)
+            if segmenter:
+                cropped = segmenter.cutout(photo, detector, reference, args.threshold, args.padding)
+            else:
+                cropped = photo.crop(detector.crop(photo, reference, args.threshold, args.padding))
+            save_crop(cropped, dest)
             print(f"Saved / 已輸出 {dest}")
             saved += 1
         except (Skip, FileExistsError) as err:
@@ -102,6 +110,8 @@ def main(argv=None):
     parser.add_argument("--output", "-o", type=Path, help="Output directory (default: solocrop-output inside the photo folder) / 輸出資料夾（預設為輸入目錄下的 solocrop-output）")
     parser.add_argument("--padding", type=float, default=0.04, help="Margin per side (default: 0.04) / 每邊留白比例（預設 0.04）")
     parser.add_argument("--threshold", type=float, default=0.52, help="Maximum face distance; smaller is stricter (default: 0.52) / 臉孔比對距離上限，越小越嚴格（預設 0.52）")
+    parser.add_argument("--cutout", action="store_true",
+                        help="Save a transparent PNG of the matched person / 輸出指定人物的透明背景 PNG")
     parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models",
                         help="Model cache directory / 模型快取目錄")
     args = parser.parse_args(argv)

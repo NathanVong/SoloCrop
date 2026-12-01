@@ -1,0 +1,90 @@
+"""Isolate the person mask associated with a matched face."""
+import math
+
+import numpy as np
+from PIL import Image
+
+from .models import ensure_model
+from .vision import Skip
+
+WEIGHTS_BASE = "https://download.pytorch.org/models/"
+WEIGHTS_NAME = "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth"
+WEIGHTS_SHA256 = "73cbd0190fcbe3ba339921fbce2c3a0b6bb9126c9a133c85e43a2a8e060a109e"
+
+
+def select_mask(masks, face, size):
+    """Associate one matched face with an instance mask or skip ambiguity."""
+    width, height = size
+    x1, y1, x2, y2 = face
+    x, y = (x1 + x2) / 2, (y1 + y2) / 2
+    if len(masks) and 0 <= x < width and 0 <= y < height:
+        row = int(y * masks.shape[1] / height)
+        col = int(x * masks.shape[2] / width)
+        hits = np.flatnonzero(masks[:, row, col])
+        if len(hits) == 1:
+            return masks[hits[0]]
+    raise Skip("No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩")
+
+
+def matched_matte(image, detector, reference, threshold, predictions):
+    boxes, masks = predictions
+    if not len(masks):
+        raise Skip("No person mask detected / 未偵測到人物遮罩")
+    faces, target = detector.locate(image, reference, threshold, boxes)
+    selected = select_mask(masks, faces[target], image.size)
+    matte = Image.fromarray(selected.astype(np.uint8) * 255)
+    return matte.resize(image.size, Image.Resampling.NEAREST)
+
+
+def render_cutout(image, matte, padding):
+    bounds = matte.getbbox()
+    if bounds is None:
+        raise Skip("Empty person mask / 人物遮罩沒有可用像素")
+    l, t, r, b = bounds
+    dx, dy = math.ceil((r-l) * padding), math.ceil((b-t) * padding)
+    bounds = (max(0, l-dx), max(0, t-dy), min(image.width, r+dx), min(image.height, b+dy))
+    patch = image.crop(bounds)
+    result = Image.new("RGBA", patch.size)
+    # Drop excluded RGB pixels as well as their alpha values.
+    result.paste(patch, (0, 0), matte.crop(bounds))
+    return result
+
+
+class Segmenter:
+    def __init__(self, model_dir):
+        try:
+            import torch
+            from torchvision.models.detection import maskrcnn_resnet50_fpn_v2
+            from torchvision.transforms.functional import pil_to_tensor
+        except ImportError as err:
+            raise RuntimeError(
+                "Cutout needs the optional dependencies. Install solocrop-cli[cutout]. "
+                "/ 透明去背需要額外套件，請安裝 solocrop-cli[cutout]。"
+            ) from err
+
+        self.torch = torch
+        self.to_tensor = pil_to_tensor
+        torch.set_num_threads(min(torch.get_num_threads(), 4))
+        weights = ensure_model(model_dir, WEIGHTS_BASE, WEIGHTS_NAME, WEIGHTS_SHA256)
+        self.model = maskrcnn_resnet50_fpn_v2(
+            weights=None, weights_backbone=None, min_size=512, max_size=860,
+            box_score_thresh=0.40, box_detections_per_img=40,
+        )
+        self.model.load_state_dict(torch.load(weights, weights_only=True, map_location="cpu"))
+        self.model.eval()
+
+    def predict(self, image):
+        frame = image.copy()
+        frame.thumbnail((860, 860), Image.Resampling.LANCZOS)
+        with self.torch.inference_mode():
+            predictions = self.model([self.to_tensor(frame).float() / 255])[0]
+        people = predictions["labels"] == 1
+        boxes = predictions["boxes"][people].numpy()
+        sx, sy = image.width / frame.width, image.height / frame.height
+        boxes *= np.array([sx, sy, sx, sy], dtype=boxes.dtype)
+        masks = predictions["masks"][people, 0].numpy() >= 0.50
+        return boxes, masks
+
+    def cutout(self, image, detector, reference, threshold, padding):
+        matte = matched_matte(image, detector, reference, threshold, self.predict(image))
+        return render_cutout(image, matte, padding)

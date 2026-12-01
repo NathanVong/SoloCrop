@@ -6,7 +6,7 @@
 
 [English](README.md) · [繁體中文](README.zh-Hant.md)
 
-[Demo](#demo) · [Quick start](#quick-start) · [Command guide](docs/usage.md) · [CLI options](#cli-options) · [Benchmarks](#benchmarks)
+[Demo](#demo) · [Quick start](#quick-start) · [Command guide](docs/usage.md) · [Transparent cutouts](#transparent-cutouts) · [CLI options](#cli-options) · [Benchmarks](#benchmarks)
 
 Photos stay on your device. SoloCrop runs on CPU and supports Linux, macOS, and Windows. CLI messages show English first, followed by Traditional Chinese.
 
@@ -52,6 +52,25 @@ You can also put the reference photos in one folder and pass its path.
 uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./picks"
 ```
 
+## Transparent cutouts
+
+Add `--cutout` to match the target face, remove the background with Mask R-CNN, and save a transparent PNG. The example below comes from the six-person photo. Parts hidden behind someone else remain missing.
+
+![Standing subject from the six-person photo on a transparent background](docs/gallery/six/cutout/standing.png)
+
+In an active Python 3.12 environment, install the optional dependencies from the repository root. On Linux and Windows, install PyTorch's CPU wheels first. On macOS, start with the second block.
+
+```sh
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+```
+
+```sh
+python -m pip install ".[cutout]"
+solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cutouts
+```
+
+The result is `cutouts/group.jpg.png`. The first cutout downloads about 177 MiB of additional Mask R-CNN weights, which can be reused offline. The same multi-reference arguments work with `--cutout`.
+
 ## CLI options
 
 | Argument | Default | Purpose |
@@ -61,6 +80,7 @@ uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./pick
 | `-o, --output` | `<folder>/solocrop-output` | Output directory |
 | `--padding` | `0.04` | Requested margin on each side |
 | `--threshold` | `0.52` | Maximum face distance. Lower values are stricter. |
+| `--cutout` | Off | Save a transparent PNG |
 | `--model-dir` | `~/.solocrop/models` | Model cache directory |
 
 ## Benchmarks

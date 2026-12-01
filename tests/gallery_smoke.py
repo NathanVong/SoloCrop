@@ -18,20 +18,30 @@ def pixels(path):
         return np.asarray(image.convert("RGB"))
 
 
-def check(model_dir):
+def check(model_dir, cutout=False):
     source = pixels(GALLERY / "album/group.jpg")
     with tempfile.TemporaryDirectory() as work:
         for name, target in (("left", 1), ("standing", 3)):
             output = Path(work) / name
-            subprocess.run(["solocrop", str(GALLERY / "album"), "-r", str(GALLERY / f"{name}.png"),
-                            "-o", str(output), "--model-dir", str(model_dir)], check=True)
-            crop = pixels(output / "group.jpg")
-            # JPEG recompression changes pixels slightly. Locate the saved crop
-            # by correlation so the assertion tolerates small platform differences.
-            scores = cv2.matchTemplate(source, crop, cv2.TM_CCOEFF_NORMED)
+            command = ["solocrop", str(GALLERY / "album"), "-r", str(GALLERY / f"{name}.png"),
+                       "-o", str(output), "--model-dir", str(model_dir)]
+            if cutout:
+                command.append("--cutout")
+            subprocess.run(command, check=True)
+            if cutout:
+                with Image.open(output / "group.jpg.png") as photo:
+                    rgba = np.asarray(photo.convert("RGBA"))
+                crop, alpha = rgba[:, :, :3], rgba[:, :, 3]
+                assert np.any(alpha == 0) and np.all(crop[alpha == 0] == 0)
+                scores = cv2.matchTemplate(source, crop, cv2.TM_CCORR_NORMED, mask=alpha)
+            else:
+                crop = pixels(output / "group.jpg")
+                # JPEG can vary slightly between platforms.
+                scores = cv2.matchTemplate(source, crop, cv2.TM_CCOEFF_NORMED)
             _, score, _, (l, t) = cv2.minMaxLoc(scores)
             h, w = crop.shape[:2]
-            inside = [i for i, (x, y) in enumerate(CENTRES) if l <= x < l+w and t <= y < t+h]
+            inside = [i for i, (x, y) in enumerate(CENTRES) if l <= x < l+w and t <= y < t+h
+                      and (not cutout or alpha[y-t, x-l])]
             if score < 0.95 or inside != [target]:
                 raise AssertionError(f"{name}: correlation={score:.3f}, faces={inside}")
 
@@ -39,4 +49,6 @@ def check(model_dir):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=Path.home()/".solocrop/models")
-    check(parser.parse_args().model_dir)
+    parser.add_argument("--cutout", action="store_true")
+    args = parser.parse_args()
+    check(args.model_dir, args.cutout)

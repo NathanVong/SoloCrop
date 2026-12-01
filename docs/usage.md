@@ -123,6 +123,17 @@ Start with the included six-person photo. Then use the same commands with your o
 
 4. Open the chosen output folder to review the crops. SoloCrop uses the reference set to find one person. If a reference has no unique detectable face, the terminal names the file so you can replace it and retry.
 
+## Example 6 · Export the selected person as a transparent PNG
+
+1. Install the optional cutout dependencies first. [Cutout installation](../README.md#transparent-cutouts)
+2. Add `--cutout` to the reference-folder command in example 5 and choose a separate output folder.
+
+   ```sh
+   solocrop "My Photos" -r "My References" --cutout -o "My Cutouts"
+   ```
+
+3. Check the outputs in `My Cutouts`. A match in `trip-01.jpg` saves as `trip-01.jpg.png`. Keeping the input extension in the name keeps same-stem JPEG and PNG photos separate.
+
 ## Read the result
 
 | Message | What to check |

@@ -165,11 +165,11 @@ def crop_box(size, faces, target, bodies, padding):
 
 class Detector:
     def __init__(self, paths):
-        landmarks, identity, config, weights = paths
+        landmarks, identity, *body = paths
         self.faces = dlib.get_frontal_face_detector()
         self.landmarks = dlib.shape_predictor(landmarks)
         self.identity = dlib.face_recognition_model_v1(identity)
-        self.people = cv2.dnn.readNetFromCaffe(config, weights)
+        self.people = cv2.dnn.readNetFromCaffe(*body) if body else None
 
     def embeddings(self, image):
         scale = min(1, 1600 / max(image.size))
@@ -249,13 +249,17 @@ class Detector:
                 faces.append(face)
                 features.append(vector)
 
-    def crop(self, image, reference, threshold, padding):
+    def locate(self, image, reference, threshold, bodies):
         faces, features = self.embeddings(image)
-        bodies = self.body_boxes(image)
         matches = self.matching_faces(features, reference, threshold)
         if not matches:
             self.recover_small_faces(image, bodies, faces, features)
             matches = self.matching_faces(features, reference, threshold)
         if len(matches) != 1:
             raise Skip("No matching face / 沒有相符臉孔" if not matches else "Multiple matching faces / 多張臉孔符合參考照")
-        return crop_box(image.size, faces, matches[0], bodies, padding)
+        return faces, matches[0]
+
+    def crop(self, image, reference, threshold, padding):
+        bodies = self.body_boxes(image)
+        faces, target = self.locate(image, reference, threshold, bodies)
+        return crop_box(image.size, faces, target, bodies, padding)
