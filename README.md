@@ -2,7 +2,7 @@
 
 **Crop an album around one person using a single reference photo.**
 
-[![CI status](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml/badge.svg)](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml)
+[![CI status](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml/badge.svg)](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) · [Releases](https://github.com/NathanVong/SoloCrop/releases)
 
 [English](README.md) · [繁體中文](README.zh-Hant.md)
 

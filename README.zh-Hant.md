@@ -2,7 +2,7 @@
 
 **用一張參考照，從整個相簿裁出指定人物。**
 
-[![CI 狀態](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml/badge.svg)](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml)
+[![CI 狀態](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml/badge.svg)](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) · [版本發行](https://github.com/NathanVong/SoloCrop/releases)
 
 [English](README.md) · [繁體中文](README.zh-Hant.md)
 

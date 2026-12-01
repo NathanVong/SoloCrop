@@ -7,6 +7,7 @@ name = "solocrop-cli"
 version = "0.1.0"
 description = "Crop a photo collection around one selected person, locally."
 readme = "README.md"
+keywords = ["photo-cropping", "photo-processing", "computer-vision", "face-recognition", "cli", "offline"]
 requires-python = ">=3.10"
 dependencies = ["dlib-bin>=19.24,<21", "numpy>=1.26,<3", "opencv-python-headless>=4.10,<5", "Pillow>=10.3,<13"]
 
