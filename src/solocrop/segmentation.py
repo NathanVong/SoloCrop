@@ -12,17 +12,54 @@ WEIGHTS_NAME = "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth"
 WEIGHTS_SHA256 = "73cbd0190fcbe3ba339921fbce2c3a0b6bb9126c9a133c85e43a2a8e060a109e"
 
 
-def select_mask(masks, face, size):
-    """Associate one matched face with an instance mask or skip ambiguity."""
+def _face_mask_indices(masks, face, size):
     width, height = size
     x1, y1, x2, y2 = face
     x, y = (x1 + x2) / 2, (y1 + y2) / 2
-    if len(masks) and 0 <= x < width and 0 <= y < height:
+    if 0 <= x < width and 0 <= y < height:
         row = int(y * masks.shape[1] / height)
         col = int(x * masks.shape[2] / width)
-        hits = np.flatnonzero(masks[:, row, col])
+        return np.flatnonzero(masks[:, row, col])
+    return ()
+
+
+def _resolve_overlapping_masks(masks, hits, bystanders, size):
+    # A bystander's face with a unique mask anchors the pixels to avoid.
+    anchors = set()
+    for face in bystanders:
+        indices = _face_mask_indices(masks, face, size)
+        if len(indices) == 1 and indices[0] not in hits:
+            anchors.add(indices[0])
+    if not anchors:
+        return None
+
+    other_people = np.any(masks[sorted(anchors)], axis=0)
+    candidates = masks[hits]
+    areas = np.count_nonzero(candidates, axis=(1, 2))
+    spill = np.count_nonzero(candidates & other_people, axis=(1, 2)) / areas
+    ranking = np.argsort(spill)
+    best, second = ranking[:2]
+    if spill[best] > 0.05 or spill[second] - spill[best] < 0.15:
+        return None
+
+    # Resolve duplicate proposals only. A small fragment of the target is
+    # unlikely to preserve the body even if it avoids the bystander.
+    shared = np.count_nonzero(candidates & candidates[best], axis=(1, 2))
+    if np.all(2 * shared > np.maximum(areas, areas[best])):
+        return candidates[best]
+    return None
+
+
+def select_mask(masks, face, size, *, bystanders=()):
+    """Associate one matched face with an instance mask or skip ambiguity."""
+    if len(masks):
+        hits = _face_mask_indices(masks, face, size)
         if len(hits) == 1:
             return masks[hits[0]]
+        if len(hits) > 1:
+            selected = _resolve_overlapping_masks(masks, hits, bystanders, size)
+            if selected is not None:
+                return selected
     raise Skip("No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩")
 
 
@@ -31,7 +68,8 @@ def matched_matte(image, detector, reference, threshold, predictions):
     if not len(masks):
         raise Skip("No person mask detected / 未偵測到人物遮罩")
     faces, target = detector.locate(image, reference, threshold, boxes)
-    selected = select_mask(masks, faces[target], image.size)
+    bystanders = (face for i, face in enumerate(faces) if i != target)
+    selected = select_mask(masks, faces[target], image.size, bystanders=bystanders)
     matte = Image.fromarray(selected.astype(np.uint8) * 255)
     return matte.resize(image.size, Image.Resampling.NEAREST)
 

@@ -27,7 +27,7 @@ photo,target_index,result
 2008_002470.jpg,absent,skip: No matching face / 沒有相符臉孔
 2008_002506.jpg,0,isolated
 2008_002506.jpg,1,isolated
-2008_002506.jpg,2,skip: No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
+2008_002506.jpg,2,isolated
 2008_002506.jpg,absent,skip: No matching face / 沒有相符臉孔
 2008_004176.jpg,0,isolated
 2008_004176.jpg,1,isolated

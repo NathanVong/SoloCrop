@@ -11,8 +11,8 @@ knn_examples/test/obama1.jpg,Obama,1,1,correct,0.933,0.933,
 knn_examples/test/obama1.jpg,Obama,1,2,correct,0.933,0.933,
 knn_examples/test/obama1.jpg,Rose,0,1,skip,,,No matching face / 沒有相符臉孔
 knn_examples/test/obama1.jpg,Rose,0,2,skip,,,No matching face / 沒有相符臉孔
-knn_examples/test/kit_with_rose.jpg,Kit,1,1,skip,,,No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
-knn_examples/test/kit_with_rose.jpg,Kit,1,2,skip,,,No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
+knn_examples/test/kit_with_rose.jpg,Kit,1,1,correct,0.8863,0.8863,
+knn_examples/test/kit_with_rose.jpg,Kit,1,2,correct,0.8863,0.8863,
 knn_examples/test/kit_with_rose.jpg,Obama,0,1,skip,,,No matching face / 沒有相符臉孔
 knn_examples/test/kit_with_rose.jpg,Obama,0,2,skip,,,No matching face / 沒有相符臉孔
 knn_examples/test/kit_with_rose.jpg,Rose,1,1,correct,0.8375,0.9244,

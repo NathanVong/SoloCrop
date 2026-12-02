@@ -111,11 +111,11 @@ The reference and album images are different files. A qualifying crop must conta
 
 | End-to-end evaluation | Rectangle | Cutout |
 | --- | ---: | ---: |
-| Crowded face isolation with same-photo references | 27/39 | **35/39** |
-| Cross-photo cases with bystanders and two independent references | 6/9 | 6/9 |
+| Crowded face isolation with same-photo references | 27/39 | **36/39** |
+| Cross-photo cases with bystanders and two independent references | 6/9 | **7/9** |
 | Penn-Fudan visible-person pixel retention | 3/48 | **4/48** |
 
-On Penn-Fudan, all 4 people with a usable reference passed the cutout pixel-retention test, with the other 44 people included in the denominator. The 9 cross-photo cases use the box criteria above and require the target face centre to stay visible and the labelled bystander face centres to be transparent. [Crowded results](benchmarks/cutout-groups.csv) · [Cross-photo results](benchmarks/cutout-cross-crowds.csv) · [Secondary results](benchmarks/cutout-secondary.csv) · [Pedestrian results](benchmarks/cutout-pedestrians.csv)
+On Penn-Fudan, all 4 people with a usable reference passed the cutout pixel-retention test, with the other 44 people included in the denominator. The 9 cross-photo cases use the box criteria above and require the target face centre to stay visible and the labelled bystander face centres to be transparent. The cutout score rose from 6/9 in v0.3.0 to 7/9 after recovering one ambiguous-mask case used for development. All 9 absent targets were skipped. [Crowded results](benchmarks/cutout-groups.csv) · [Cross-photo results](benchmarks/cutout-cross-crowds.csv) · [Secondary results](benchmarks/cutout-secondary.csv) · [Pedestrian results](benchmarks/cutout-pedestrians.csv)
 
 <details>
 <summary>Scoring criteria and per-case results</summary>
@@ -132,6 +132,7 @@ On Penn-Fudan, all 4 people with a usable reference passed the cutout pixel-rete
 1. **Match the face.** dlib HOG detects faces, five landmarks guide alignment, and dlib ResNet v1 produces 128-dimensional descriptors. When multiple faces meet the threshold, the best match must be close and lead the runner-up by at least 0.10 in embedding distance. If there is no match across the frame, SoloCrop retries on enlarged upper-body regions. With multiple references, it averages the distances to the two closest reference photos.
 2. **Find the body.** MobileNet-SSD detects people at 300 × 300 with a confidence cutoff of 0.45. When boxes overlap, SoloCrop uses face position within each body box and requires a clear mutual preference to resolve ambiguous assignments.
 3. **Crop the original.** In staggered rows, a vertical trim can separate faces if at least 80% of the detected body height is preserved. If the first crop fails, SoloCrop tries other boundaries. The fallback keeps the target face, at least 80% of the detected body height and 60% of its width, and excludes the central region of nearby face boxes when needed. If an overlapping body has no detected face, the crop must exclude its entire box while retaining at least 90% of the estimated target box area.
+4. **Create a transparent cutout.** With `--cutout`, Mask R-CNN estimates person masks. When several similar masks contain the target's face, SoloCrop can prefer a mask that overlaps substantially less with a separately identified bystander's mask. It skips unresolved cases.
 
 </details>
 
