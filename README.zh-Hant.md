@@ -122,13 +122,13 @@ solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
 
 每張參考照都從對應的目標原圖擷取。全體分母計入無法取得可用參考照的行人。第二組資料也曾用於診斷失敗案例。
 
-| Penn-Fudan 測試組別 | 舊版矩形裁切 | 舊版透明去背 | v0.3.1 透明去背 |
+| Penn-Fudan 測試組別 | 原先公布的矩形基準 | `9814b00` 透明去背 | v0.3.1 透明去背 |
 | --- | ---: | ---: | ---: |
 | 開發集，固定使用舊版可辨認的同 10 張參考照 | 5/10 | 8/10 | **10/10** |
 | 開發集，全部 36 位行人 | 5/36 | 8/36 | **15/36** |
 | 第二組，全部 48 位行人 | 3/48 | 4/48 | **12/48** |
 
-v0.3.1 在開發集中取得 16/36 張可用參考照，在第二組取得 14/48 張。以可用參考照計算，新版透明去背分別通過 **15/16** 和 **12/14**。舊版結果使用 commit `9814b00`。[開發集舊版去背](benchmarks/cutout-pedestrians-dev-baseline.csv) · [開發集新版結果](benchmarks/cutout-pedestrians-dev.csv) · [第二組新版結果](benchmarks/cutout-pedestrians.csv)
+v0.3.1 在開發集中取得 16/36 張可用參考照，在第二組取得 14/48 張。以可用參考照計算，新版透明去背分別通過 **15/16** 和 **12/14**。在 `9814b00` 上以原來可用的同 10 張參考照重跑開發集矩形測試，有 6/10 合格。原先公布的矩形基準是 5/10。[矩形重跑結果](benchmarks/pedestrians-dev-9814b00.csv) · [開發集舊版去背](benchmarks/cutout-pedestrians-dev-baseline.csv) · [開發集新版結果](benchmarks/cutout-pedestrians-dev.csv) · [第二組新版結果](benchmarks/cutout-pedestrians.csv)
 
 #### DAVIS 2017 雙參考照測試
 

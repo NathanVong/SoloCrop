@@ -122,13 +122,13 @@ The cross-photo cases use the box criteria above and require the target face cen
 
 Each reference portrait is extracted from the same photo as its target. The full-split denominator includes pedestrians whose reference could not be created. The second split has also been used to diagnose failures.
 
-| Penn-Fudan split | Rectangle, previous version | Cutout, previous version | Cutout, v0.3.1 |
+| Penn-Fudan split | Published rectangle baseline | Cutout at `9814b00` | Cutout, v0.3.1 |
 | --- | ---: | ---: | ---: |
 | Development, same 10 references usable in the previous version | 5/10 | 8/10 | **10/10** |
 | Development, all 36 pedestrians | 5/36 | 8/36 | **15/36** |
 | Second split, all 48 pedestrians | 3/48 | 4/48 | **12/48** |
 
-With v0.3.1, 16 of 36 development references and 14 of 48 second-split references were usable. The new cutout passed **15/16** and **12/14** of those cases. The previous results use commit `9814b00`. [Previous cutout on the development split](benchmarks/cutout-pedestrians-dev-baseline.csv) · [New development results](benchmarks/cutout-pedestrians-dev.csv) · [New second-split results](benchmarks/cutout-pedestrians.csv)
+With v0.3.1, 16 of 36 development references and 14 of 48 second-split references were usable. The new cutout passed **15/16** and **12/14** of those cases. A repeat of the development rectangle test at `9814b00` passed 6/10 on the original 10 usable references. The published rectangle baseline was 5/10. [Rectangle repeat](benchmarks/pedestrians-dev-9814b00.csv) · [Previous cutout on the development split](benchmarks/cutout-pedestrians-dev-baseline.csv) · [New development results](benchmarks/cutout-pedestrians-dev.csv) · [New second-split results](benchmarks/cutout-pedestrians.csv)
 
 #### DAVIS 2017 with two reference portraits
 
