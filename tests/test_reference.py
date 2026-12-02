@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import Mock
 
 import numpy as np
 
@@ -39,3 +40,12 @@ class ReferenceTests(unittest.TestCase):
     def test_a_close_alternate_is_not_enough_for_a_marginal_match(self):
         photos = ((np.array([0.0]),), (np.array([0.037]),))
         self.assertEqual(Detector.matching_faces([np.array([0.545])], ReferenceSet(photos), 0.52), [])
+
+    def test_strong_full_frame_match_precedes_small_patch_recovery(self):
+        detector = Detector.__new__(Detector)
+        detector.embeddings = Mock(return_value=([], []))
+        faces = [(0, 0, 12, 12), (20, 0, 32, 12)]
+        detector._yunet_embeddings = Mock(return_value=(faces, [np.array([0.16]), np.array([0.43])]))
+        detector.recover_small_faces = Mock()
+        self.assertEqual(detector.locate(None, (np.array([0.0]),), 0.52, []), (faces, 0))
+        detector.recover_small_faces.assert_not_called()

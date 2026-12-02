@@ -1,0 +1,65 @@
+sequence,frame,reference_sequence,instance,present,result,target_retention,labelled_bystander_fraction,body_iou,skip_reason
+dance-twirl,0,dance-twirl,1,1,pass,0.9165,0.0,0.9513,
+dance-twirl,0,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,16,dance-twirl,1,1,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,16,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,24,dance-twirl,1,1,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,24,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,32,dance-twirl,1,1,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,32,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,40,dance-twirl,1,1,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,40,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,48,dance-twirl,1,1,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,48,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,56,dance-twirl,1,1,partial,0.8367,0.0,0.8291,
+dance-twirl,56,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,64,dance-twirl,1,1,partial,0.8968,0.0,0.8268,
+dance-twirl,64,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,72,dance-twirl,1,1,pass,0.9479,0.0,0.9235,
+dance-twirl,72,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,80,dance-twirl,1,1,pass,0.9158,0.0,0.9485,
+dance-twirl,80,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+dance-twirl,88,dance-twirl,1,1,pass,0.9171,0.0,0.9666,
+dance-twirl,88,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+india,0,india,3,1,partial,0.8479,0.0,0.7038,
+india,0,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,8,india,3,1,partial,0.831,0.0,0.7633,
+india,8,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,24,india,3,1,partial,0.8404,0.0116,0.732,
+india,24,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,32,india,3,1,partial,0.7831,0.0,0.5473,
+india,32,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,40,india,3,1,pass,0.9377,0.0,0.9103,
+india,40,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,48,india,3,0,skip,,,,No matching face / 沒有相符臉孔
+india,48,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,56,india,3,1,skip,,,,No matching face / 沒有相符臉孔
+india,56,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,64,india,3,1,partial,0.8552,0.0,0.6964,
+india,64,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+india,80,india,3,1,pass,0.942,0.0024,0.7667,
+india,80,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,0,lab-coat,3,1,pass,0.9867,0.0026,0.9704,
+lab-coat,0,lab-coat,4,1,pass,0.9158,0.0045,0.8159,
+lab-coat,0,lab-coat,5,1,pass,0.9927,0.0587,0.9857,
+lab-coat,0,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,8,lab-coat,3,1,pass,0.9786,0.0145,0.926,
+lab-coat,8,lab-coat,4,1,skip,,,,No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
+lab-coat,8,lab-coat,5,1,pass,0.9964,0.0728,0.9777,
+lab-coat,8,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,16,lab-coat,3,1,partial,0.9769,0.1291,0.8594,
+lab-coat,16,lab-coat,4,1,partial,0.8805,0.0065,0.8982,
+lab-coat,16,lab-coat,5,1,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,16,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,24,lab-coat,3,1,partial,0.9741,0.109,0.889,
+lab-coat,24,lab-coat,4,1,partial,0.8553,0.001,0.8598,
+lab-coat,24,lab-coat,5,1,pass,0.9794,0.0888,0.9598,
+lab-coat,24,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,32,lab-coat,3,1,pass,0.9678,0.0641,0.7956,
+lab-coat,32,lab-coat,4,1,skip,,,,No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
+lab-coat,32,lab-coat,5,1,skip,,,,No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩
+lab-coat,32,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔
+lab-coat,40,lab-coat,3,1,pass,0.9581,0.0116,0.9235,
+lab-coat,40,lab-coat,4,1,pass,0.9455,0.0152,0.9233,
+lab-coat,40,lab-coat,5,1,pass,0.9616,0.0378,0.9575,
+lab-coat,40,dance-twirl,1,0,skip,,,,No matching face / 沒有相符臉孔

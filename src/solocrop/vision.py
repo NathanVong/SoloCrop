@@ -1,9 +1,10 @@
 """Match a face, then select the detected body that contains it."""
 import math
 from dataclasses import dataclass
+from pathlib import Path
 import cv2
 import dlib
-from PIL import ImageOps
+from PIL import Image, ImageOps
 import numpy as np
 
 
@@ -170,24 +171,55 @@ class Detector:
         self.landmarks = dlib.shape_predictor(landmarks)
         self.identity = dlib.face_recognition_model_v1(identity)
         self.people = cv2.dnn.readNetFromCaffe(*body) if body else None
+        self.yunet = None
 
     def embeddings(self, image):
         scale = min(1, 1600 / max(image.size))
         small = image.resize(tuple(max(1, round(n * scale)) for n in image.size)) if scale < 1 else image
         pixels = np.asarray(small)
-        boxes, features = [], []
-        for rect in self.faces(pixels, 1):
-            shape = self.landmarks(pixels, rect)
-            features.append(np.array(self.identity.compute_face_descriptor(pixels, shape)))
-            boxes.append(tuple(v / scale for v in (rect.left(), rect.top(), rect.right()+1, rect.bottom()+1)))
-        return boxes, features
+        rectangles = self.faces(pixels, 1)
+        boxes = [tuple(v / scale for v in (rect.left(), rect.top(), rect.right()+1, rect.bottom()+1))
+                 for rect in rectangles]
+        return boxes, self._describe_faces(pixels, rectangles)
+
+    def _describe_faces(self, pixels, rectangles):
+        return [np.array(self.identity.compute_face_descriptor(pixels, self.landmarks(pixels, rect)))
+                for rect in rectangles]
+
+    def _yunet_embeddings(self, image):
+        if self.yunet is None:
+            model = Path(__file__).with_name("data") / "face_detection_yunet_2023mar.onnx"
+            self.yunet = cv2.FaceDetectorYN.create(str(model), "", (320, 320), 0.8)
+        scale = min(2, 960 / max(image.size))
+        frame = image.resize(tuple(max(1, round(n * scale)) for n in image.size), Image.Resampling.LANCZOS)
+        pixels = np.asarray(frame)
+        # YuNet's network needs at least 32 pixels on each side.
+        bgr = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
+        bgr = cv2.copyMakeBorder(bgr, 0, max(0, 32-frame.height), 0, max(0, 32-frame.width),
+                                 cv2.BORDER_CONSTANT)
+        self.yunet.setInputSize((bgr.shape[1], bgr.shape[0]))
+        _, detections = self.yunet.detect(bgr)
+        boxes, rectangles = [], []
+        if detections is not None:
+            sx, sy = image.width / frame.width, image.height / frame.height
+            for x, y, w, h in detections[:, :4]:
+                if (min(w, h) < 18 or min(w*sx, h*sy) < 12
+                        or not (0 <= x+w/2 < frame.width and 0 <= y+h/2 < frame.height)):
+                    continue
+                rectangles.append(dlib.rectangle(round(x), round(y), round(x+w), round(y+h)))
+                boxes.append((x*sx, y*sy, (x+w)*sx, (y+h)*sy))
+        return boxes, self._describe_faces(pixels, rectangles)
+
+    def reference_embeddings(self, image):
+        boxes, features = self.embeddings(image)
+        return (boxes, features) if boxes else self._yunet_embeddings(image)
 
     def reference(self, image):
-        _, vectors = self.embeddings(image)
+        _, vectors = self.reference_embeddings(image)
         if len(vectors) != 1:
             raise ValueError(f"Expected one reference face; detected {len(vectors)} / 參考照須有一張可辨識的臉孔，目前偵測到 {len(vectors)} 張")
         original = vectors[0]
-        _, flipped = self.embeddings(ImageOps.mirror(image))
+        _, flipped = self.reference_embeddings(ImageOps.mirror(image))
         if len(flipped) == 1 and np.linalg.norm(original - flipped[0]) <= 0.52:
             return (original, (original + flipped[0]) / 2)
         return (original,)
@@ -223,8 +255,9 @@ class Detector:
         return [row[3:7] * coords for row in self.people.forward().reshape(-1, 7)
                   if int(row[1]) == 15 and row[2] >= 0.45]
 
-    def recover_small_faces(self, image, bodies, faces, features):
+    def recover_small_faces(self, image, bodies, faces, features, *, embed=None):
         # A person proposal limits the cost of a second, higher-resolution pass.
+        embed = embed or self.embeddings
         for left, top, right, bottom in bodies:
             w, h = right - left, bottom - top
             l = max(0, math.floor(left - 0.1*w))
@@ -238,7 +271,7 @@ class Detector:
                 continue
             patch = image.crop((l, t, r, b)).resize((round((r-l)*scale), round((b-t)*scale)))
             sx, sy = (r-l)/patch.width, (b-t)/patch.height
-            boxes, vectors = self.embeddings(patch)
+            boxes, vectors = embed(patch)
             for (x1, y1, x2, y2), vector in zip(boxes, vectors):
                 face = (l+x1*sx, t+y1*sy, l+x2*sx, t+y2*sy)
                 cx, cy = (face[0]+face[2])/2, (face[1]+face[3])/2
@@ -253,8 +286,19 @@ class Detector:
         faces, features = self.embeddings(image)
         matches = self.matching_faces(features, reference, threshold)
         if not matches:
+            neural_faces, neural_features = self._yunet_embeddings(image)
+            neural_matches = self.matching_faces(neural_features, reference, threshold)
+            strong = self.matching_faces(neural_features, reference, min(threshold, 0.40))
+            if len(strong) == 1 and strong == neural_matches:
+                return neural_faces, strong[0]
             self.recover_small_faces(image, bodies, faces, features)
             matches = self.matching_faces(features, reference, threshold)
+            if not matches:
+                if not neural_matches:
+                    self.recover_small_faces(image, bodies, neural_faces, neural_features, embed=self._yunet_embeddings)
+                    # Descriptors from enlarged small faces are more prone to false matches.
+                    neural_matches = self.matching_faces(neural_features, reference, min(threshold, 0.45))
+                faces, matches = neural_faces, neural_matches
         if len(matches) != 1:
             raise Skip("No matching face / 沒有相符臉孔" if not matches else "Multiple matching faces / 多張臉孔符合參考照")
         return faces, matches[0]

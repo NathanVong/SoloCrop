@@ -69,7 +69,11 @@ python -m pip install ".[cutout]"
 solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cutouts
 ```
 
-The result is `cutouts/group.jpg.png`. The first cutout downloads about 177 MiB of additional Mask R-CNN weights, which can be reused offline. The same multi-reference arguments work with `--cutout`.
+The result is `cutouts/group.jpg.png`. The first cutout downloads about 177 MiB of additional Mask R-CNN weights, which can be reused offline. To cut out the same person across your own album, put two or more clear portraits of that person in `reference-photos/` and run the following command.
+
+```sh
+solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
+```
 
 ## CLI options
 
@@ -87,18 +91,16 @@ The result is `cutouts/group.jpg.png`. The first cutout downloads about 177 MiB 
 
 [Model comparison and per-case diagnostics](docs/model-study.md)
 
+Use `--cutout` when you need to preserve the visible person in a crowded frame. The pixel tests below require at least 90% of the target's labelled pixels, at most 10% bystander pixels among retained labelled person pixels, and body-box IoU of at least 0.50.
+
 | Test | Successful outcomes | Previous result |
 | --- | --- | --- |
 | Cross-photo crop, 5 references × 11 photos | **13/13** target-present crops, **42/42** target-absent skips | — |
 | Crowded group photos, 7 images with 3–7 labelled faces each | **27/39** target faces isolated, **7/7** target-absent skips | 22/39 isolated |
-| Visible-body retention, 17 development images | **5/10** qualifying crops with usable references, **10/36** references usable | 2/10 qualifying |
-| Visible-body retention, 17 holdout images | **3/4** qualifying crops with usable references, **4/48** references usable | 2/4 qualifying |
-
-The tests measure different outcomes on small samples. On the holdout, 44 of 48 pedestrians lacked a usable same-photo face reference, so the result across all pedestrians was **3/48**.
 
 ### Cross-photo tests with multiple references
 
-The reference and album images are different files. A qualifying crop must contain the target face centre, exclude other labelled face centres, retain at least 80% of the labelled visible-body box, and reach box IoU ≥ 0.50. Most cases are portrait or waist-up photos scored with boxes. The separate full-body holdout above uses person masks and returned 3/48.
+The reference and album images are different files. A qualifying crop must contain the target face centre, exclude other labelled face centres, retain at least 80% of the labelled visible-body box, and reach box IoU ≥ 0.50. Most cases are portrait or waist-up photos scored with boxes.
 
 | Fixture set | One reference | Two references | Absent target skipped with two references |
 | --- | --- | --- | --- |
@@ -111,28 +113,43 @@ The reference and album images are different files. A qualifying crop must conta
 
 | End-to-end evaluation | Rectangle | Cutout |
 | --- | ---: | ---: |
-| Crowded face isolation with same-photo references | 27/39 | **36/39** |
+| Crowded face isolation with same-photo references | 27/39 | **38/39** |
 | Cross-photo cases with bystanders and two independent references | 6/9 | **7/9** |
-| Penn-Fudan visible-person pixel retention | 3/48 | **4/48** |
 
-On Penn-Fudan, all 4 people with a usable reference passed the cutout pixel-retention test, with the other 44 people included in the denominator. The 9 cross-photo cases use the box criteria above and require the target face centre to stay visible and the labelled bystander face centres to be transparent. The cutout score rose from 6/9 in v0.3.0 to 7/9 after recovering one ambiguous-mask case used for development. All 9 absent targets were skipped. [Crowded results](benchmarks/cutout-groups.csv) · [Cross-photo results](benchmarks/cutout-cross-crowds.csv) · [Secondary results](benchmarks/cutout-secondary.csv) · [Pedestrian results](benchmarks/cutout-pedestrians.csv)
+The cross-photo cases use the box criteria above and require the target face centre to stay visible and the labelled bystander face centres to be transparent. All 9 absent targets were skipped. [Crowded results](benchmarks/cutout-groups.csv) · [Cross-photo results](benchmarks/cutout-cross-crowds.csv) · [Secondary results](benchmarks/cutout-secondary.csv)
+
+#### Penn-Fudan visible-body pixel retention
+
+Each reference portrait is extracted from the same photo as its target. The full-split denominator includes pedestrians whose reference could not be created. The second split has also been used to diagnose failures.
+
+| Penn-Fudan split | Rectangle, previous version | Cutout, previous version | Cutout, v0.3.1 |
+| --- | ---: | ---: | ---: |
+| Development, same 10 references usable in the previous version | 5/10 | 8/10 | **10/10** |
+| Development, all 36 pedestrians | 5/36 | 8/36 | **15/36** |
+| Second split, all 48 pedestrians | 3/48 | 4/48 | **12/48** |
+
+With v0.3.1, 16 of 36 development references and 14 of 48 second-split references were usable. The new cutout passed **15/16** and **12/14** of those cases. The previous results use commit `9814b00`. [Previous cutout on the development split](benchmarks/cutout-pedestrians-dev-baseline.csv) · [New development results](benchmarks/cutout-pedestrians-dev.csv) · [New second-split results](benchmarks/cutout-pedestrians.csv)
+
+#### DAVIS 2017 with two reference portraits
+
+SoloCrop processed 26 still frames from three sequences, with two reference portraits from different frames of the corresponding sequence. The targets sometimes turn away or overlap. Using the same pixel criteria, **19/37** target-present trials passed, up from **16/37** at commit `9814b00`. Both versions skipped all 27 target-absent trials. [Test frames and reference crops](benchmarks/full_body.py) · [Previous results](benchmarks/full-body-baseline.csv) · [v0.3.1 results](benchmarks/full-body.csv)
 
 <details>
 <summary>Scoring criteria and per-case results</summary>
 
 - **Cross-photo crop.** The crop must contain the target face centre, exclude other labelled identities' face centres, and reach body-box IoU ≥ 0.50. The test uses a separate reference photo, and these images informed development. [Labels](benchmarks/cases.json) · [Results](benchmarks/results.csv)
 - **Crowded group photos.** The crop must contain only the selected annotated face centre. References are details from the same photo. The 39 target-present cases include unusable references, and each photo also has one target-absent case. The metric measures face isolation. [Results](benchmarks/groups.csv)
-- **Visible-body retention.** Using Penn-Fudan instance masks, a pass retains ≥ 90% of the target's labelled pixels, includes ≤ 10% bystander pixels among labelled person pixels in the crop, and reaches body-box IoU ≥ 0.50. The reference is the upper third of the labelled body box in the same photo. Each split takes every tenth image from 170 sorted filenames at a distinct offset. The split was initially held out and later reused to improve the crop rule. [Development results](benchmarks/pedestrians-dev.csv) · [Holdout results](benchmarks/pedestrians-holdout.csv)
+- **Penn-Fudan sampling.** Each split takes every tenth image from 170 sorted filenames at a distinct offset. The reference is the upper third of the labelled body box in the same photo, enlarged 2×. [Previous rectangle results, development split](benchmarks/pedestrians-dev.csv) · [Previous rectangle results, second split](benchmarks/pedestrians-holdout.csv)
 
 </details>
 
 <details>
 <summary>Models and crop selection</summary>
 
-1. **Match the face.** dlib HOG detects faces, five landmarks guide alignment, and dlib ResNet v1 produces 128-dimensional descriptors. When multiple faces meet the threshold, the best match must be close and lead the runner-up by at least 0.10 in embedding distance. If there is no match across the frame, SoloCrop retries on enlarged upper-body regions. With multiple references, it averages the distances to the two closest reference photos.
+1. **Match the face.** dlib HOG detects faces, five landmarks guide alignment, and dlib ResNet v1 produces 128-dimensional descriptors. If HOG misses the target, SoloCrop can use the bundled YuNet detector and search enlarged upper-body regions. With multiple references, it averages the distances to the two closest reference photos. [YuNet model and license](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet)
 2. **Find the body.** MobileNet-SSD detects people at 300 × 300 with a confidence cutoff of 0.45. When boxes overlap, SoloCrop uses face position within each body box and requires a clear mutual preference to resolve ambiguous assignments.
 3. **Crop the original.** In staggered rows, a vertical trim can separate faces if at least 80% of the detected body height is preserved. If the first crop fails, SoloCrop tries other boundaries. The fallback keeps the target face, at least 80% of the detected body height and 60% of its width, and excludes the central region of nearby face boxes when needed. If an overlapping body has no detected face, the crop must exclude its entire box while retaining at least 90% of the estimated target box area.
-4. **Create a transparent cutout.** With `--cutout`, Mask R-CNN estimates person masks. When several similar masks contain the target's face, SoloCrop can prefer a mask that overlaps substantially less with a separately identified bystander's mask. It skips unresolved cases.
+4. **Create a transparent cutout.** With `--cutout`, Mask R-CNN estimates person masks. When masks overlap at the target face, SoloCrop checks bystander overlap and coverage across the face. It expands the selected mask into connected border pixels when the model sees evidence for the target and no other detection claims those pixels.
 
 </details>
 
@@ -173,7 +190,14 @@ After installing the cutout extra, reproduce the transparent-output scores.
 python benchmarks/groups.py dlib-fixtures/examples/faces --cutout
 python benchmarks/multi_reference.py deepface-fixtures --cutout --with-bystanders
 python benchmarks/multi_reference.py face-fixtures --cutout --cases benchmarks/multi-reference-secondary.json
+python benchmarks/pedestrians.py pedestrian-fixtures --cutout
 python benchmarks/pedestrians.py pedestrian-fixtures --offset 5 --cutout
+```
+
+Download and extract the DAVIS 2017 480p validation data. Pass the directory containing `JPEGImages` and `Annotations` to the two-reference pixel test. [DAVIS dataset](https://davischallenge.org/davis2017/code.html)
+
+```sh
+python benchmarks/full_body.py DAVIS
 ```
 
 ```sh

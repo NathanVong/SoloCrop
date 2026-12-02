@@ -5,7 +5,7 @@ photo,target_index,result
 2007_007763.jpg,3,isolated
 2007_007763.jpg,4,isolated
 2007_007763.jpg,5,isolated
-2007_007763.jpg,6,unusable reference
+2007_007763.jpg,6,isolated
 2007_007763.jpg,absent,skip: No matching face / 沒有相符臉孔
 2008_002079.jpg,0,isolated
 2008_002079.jpg,1,isolated
@@ -43,5 +43,5 @@ photo,target_index,result
 2008_007676.jpg,3,isolated
 2008_007676.jpg,4,isolated
 2008_007676.jpg,5,isolated
-2008_007676.jpg,6,unusable reference
+2008_007676.jpg,6,isolated
 2008_007676.jpg,absent,skip: No matching face / 沒有相符臉孔

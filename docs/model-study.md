@@ -4,7 +4,7 @@
 
 ## English
 
-SoloCrop v0.3.0 adds the Mask R-CNN pipeline as an optional mode. [End-to-end cutout benchmark](../README.md#transparent-cutouts-versus-rectangular-crops)
+SoloCrop v0.3.0 added the Mask R-CNN pipeline. v0.3.1 adds a YuNet face-detection fallback and refines how the pipeline selects and extends masks. The experiments below describe the earlier model comparison. [Current end-to-end results](../README.md#transparent-cutouts-versus-rectangular-crops)
 
 On the v0.2.0 crowded-photo benchmark, 12 of 39 targets failed. Six could not be separated with a rectangle, three had an ambiguous or missing body box, and three had an unusable reference. The three failures on the 34-photo multi-reference benchmark involved crop geometry or body coverage.
 
@@ -35,7 +35,7 @@ The most promising model change is to use instance masks after identity matching
 
 ## 繁體中文
 
-SoloCrop v0.3.0 把 Mask R-CNN 加為選用模式。[透明去背端到端測試](../README.zh-Hant.md#透明去背與矩形裁切比較)
+SoloCrop v0.3.0 加入 Mask R-CNN 流程。v0.3.1 加入備用的 YuNet 臉孔偵測，並改善遮罩選擇及邊緣處理。下方保留較早期的模型比較。[最新端到端實測](../README.zh-Hant.md#透明去背與矩形裁切比較)
 
 在 v0.2.0 的密集合照測試中，39 個目標有 12 個失敗。6 個無法用矩形分隔，3 個找不到唯一的人物框，3 個沒有可用參考照。34 張多參考照測試中，3 個未合格案例都涉及裁切範圍或人物保留量。
 

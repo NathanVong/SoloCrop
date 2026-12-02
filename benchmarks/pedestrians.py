@@ -32,7 +32,7 @@ def evaluate(folder, model_dir, offset, cutout=False):
             head = image.crop((x, y, right, y + max(1, (bottom-y)//3)))
             # Enlarging a small reference is allowed for every pedestrian.
             enlarged = head.resize((head.width * 2, head.height * 2))
-            faces, _ = detector.embeddings(enlarged)
+            faces, _ = detector.reference_embeddings(enlarged)
             if len(faces) == 1:
                 l, t, r, b = faces[0]
                 fx, fy = int(x + (l+r)/4), int(y + (t+b)/4)

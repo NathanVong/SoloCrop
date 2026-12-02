@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from solocrop.segmentation import render_cutout, select_mask
+from solocrop.segmentation import refine_mask, render_cutout, select_mask
 from solocrop.vision import Skip
 
 
@@ -13,7 +13,7 @@ class SegmentationTests(unittest.TestCase):
         masks[0, 0:2, 0:2] = True
         masks[1, 0:2, 2:4] = True
         selected = select_mask(masks, (11, 0, 19, 10), (20, 20))
-        np.testing.assert_array_equal(selected, masks[1])
+        self.assertEqual(selected, 1)
 
     def test_overlapping_or_missing_face_masks_are_skipped(self):
         masks = np.ones((2, 4, 4), dtype=bool)
@@ -35,7 +35,7 @@ class SegmentationTests(unittest.TestCase):
         with self.assertRaises(Skip):
             select_mask(masks, target, (12, 12))
         selected = select_mask(masks, target, (12, 12), bystanders=bystanders)
-        np.testing.assert_array_equal(selected, masks[0])
+        self.assertEqual(selected, 0)
 
         masks[0, 5:] = False  # No credible full-body alternative
         with self.assertRaises(Skip):
@@ -49,3 +49,20 @@ class SegmentationTests(unittest.TestCase):
         self.assertEqual(cutout.size, (3, 3))
         self.assertEqual(cutout.getpixel((1, 1)), (219, 64, 41, 255))
         self.assertEqual(cutout.getpixel((0, 0)), (0, 0, 0, 0))
+
+    def test_overlapping_face_centres_use_the_rest_of_the_face(self):
+        masks = np.zeros((2, 16, 16), dtype=bool)
+        masks[0, 1:15, 1:12] = True
+        masks[1, 2:14, 7:15] = True
+        self.assertEqual(select_mask(masks, (2, 2, 12, 12), (16, 16)), 0)
+
+    def test_border_expansion_stays_connected_and_avoids_other_people(self):
+        probabilities = np.zeros((2, 9, 9), dtype=float)
+        probabilities[0, 2:6, 2:5] = 0.8
+        probabilities[0, 6, 2:5] = 0.4
+        probabilities[0, 5, 5] = 0.4
+        probabilities[1, 5, 5] = 0.45
+        probabilities[0, 0, 0] = 0.4
+        expected = np.zeros((9, 9), dtype=bool)
+        expected[2:7, 2:5] = True
+        np.testing.assert_array_equal(refine_mask(probabilities, 0), expected)

@@ -1,6 +1,7 @@
 """Isolate the person mask associated with a matched face."""
 import math
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -46,31 +47,65 @@ def _resolve_overlapping_masks(masks, hits, bystanders, size):
     # unlikely to preserve the body even if it avoids the bystander.
     shared = np.count_nonzero(candidates & candidates[best], axis=(1, 2))
     if np.all(2 * shared > np.maximum(areas, areas[best])):
-        return candidates[best]
+        return hits[best]
+    return None
+
+
+def _clearest_face_mask(masks, hits, face, size):
+    # A single shared pixel is weak evidence. Compare the inner face region
+    # when two masks touch the same face centre.
+    x, y, r, b = face
+    dx, dy = (r-x)*0.15, (b-y)*0.15
+    height, width = masks.shape[1:]
+    sx, sy = width/size[0], height/size[1]
+    left, top = max(0, int((x+dx)*sx)), max(0, int((y+dy)*sy))
+    right, bottom = min(width, math.ceil((r-dx)*sx)), min(height, math.ceil((b-dy)*sy))
+    if right-left < 4 or bottom-top < 4:
+        return None
+    coverage = masks[hits, top:bottom, left:right].mean(axis=(1, 2))
+    best, second = np.argsort(coverage)[-2:][::-1]
+    if coverage[best] >= 0.90 and coverage[best] - coverage[second] >= 0.20:
+        return hits[best]
     return None
 
 
 def select_mask(masks, face, size, *, bystanders=()):
-    """Associate one matched face with an instance mask or skip ambiguity."""
+    """Return the index of the mask associated with the matched face."""
     if len(masks):
         hits = _face_mask_indices(masks, face, size)
         if len(hits) == 1:
-            return masks[hits[0]]
+            return hits[0]
         if len(hits) > 1:
             selected = _resolve_overlapping_masks(masks, hits, bystanders, size)
+            if selected is None:
+                selected = _clearest_face_mask(masks, hits, face, size)
             if selected is not None:
                 return selected
     raise Skip("No unique person mask for the matched face / 找不到與目標臉孔相符的唯一人物遮罩")
 
 
+def refine_mask(probabilities, selected):
+    target = probabilities[selected]
+    core = target >= 0.50
+    # Recover uncertain borders such as shoes and hands only where another
+    # detected person does not claim the pixels.
+    others = np.arange(len(probabilities)) != selected
+    claimed = np.any(probabilities[others] >= 0.30, axis=0)
+    relaxed = core | ((target >= 0.35) & ~claimed)
+    if np.array_equal(core, relaxed):
+        return core
+    _, components = cv2.connectedComponents(relaxed.astype(np.uint8))
+    return np.isin(components, np.unique(components[core]))
+
+
 def matched_matte(image, detector, reference, threshold, predictions):
-    boxes, masks = predictions
-    if not len(masks):
+    boxes, probabilities = predictions
+    if not len(probabilities):
         raise Skip("No person mask detected / 未偵測到人物遮罩")
     faces, target = detector.locate(image, reference, threshold, boxes)
     bystanders = (face for i, face in enumerate(faces) if i != target)
-    selected = select_mask(masks, faces[target], image.size, bystanders=bystanders)
-    matte = Image.fromarray(selected.astype(np.uint8) * 255)
+    selected = select_mask(probabilities >= 0.50, faces[target], image.size, bystanders=bystanders)
+    matte = Image.fromarray(refine_mask(probabilities, selected).astype(np.uint8) * 255)
     return matte.resize(image.size, Image.Resampling.NEAREST)
 
 
@@ -120,7 +155,7 @@ class Segmenter:
         boxes = predictions["boxes"][people].numpy()
         sx, sy = image.width / frame.width, image.height / frame.height
         boxes *= np.array([sx, sy, sx, sy], dtype=boxes.dtype)
-        masks = predictions["masks"][people, 0].numpy() >= 0.50
+        masks = predictions["masks"][people, 0].numpy()
         return boxes, masks
 
     def cutout(self, image, detector, reference, threshold, padding):

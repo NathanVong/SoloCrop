@@ -69,7 +69,11 @@ python -m pip install ".[cutout]"
 solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cutouts
 ```
 
-結果是 `cutouts/group.jpg.png`。初次去背會額外下載約 177 MiB 的 Mask R-CNN 模型，下載後可離線使用。相同的多參考照參數仍可搭配 `--cutout`。
+結果是 `cutouts/group.jpg.png`。初次去背會額外下載約 177 MiB 的 Mask R-CNN 模型，下載後可離線使用。要從自己的相簿裁出同一個人，把該人物的兩張或以上清晰人像放進 `reference-photos/`，再執行下方指令。
+
+```sh
+solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
+```
 
 ## CLI 選項
 
@@ -87,18 +91,16 @@ solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cut
 
 [模型比較與逐例診斷](docs/model-study.md)
 
+要在密集合照中保留目標的可見身體，可用 `--cutout`。下方的像素測試要求保留至少 90% 的目標標註像素，旁人佔輸出中已標註人物像素的比例不超過 10%，且人物框 IoU 至少達 0.50。
+
 | 測試 | 成功結果 | 前版結果 |
 | --- | --- | --- |
 | 跨照片裁切，5 位參考人物 × 11 張照片 | 目標在場時 **13/13** 裁切成功，目標缺席時 **42/42** 正確略過 | — |
 | 密集合照，7 張各有 3–7 張已標註臉孔的照片 | **27/39** 成功單獨保留目標臉孔，目標缺席時 **7/7** 正確略過 | 22/39 成功分隔 |
-| 可見身體保留，17 張開發集照片 | 有可用參考照時 **5/10** 合格，**10/36** 的參考照可用 | 2/10 合格 |
-| 可見身體保留，17 張保留集照片 | 有可用參考照時 **3/4** 合格，**4/48** 的參考照可用 | 2/4 合格 |
-
-這些小樣本測試衡量不同結果。保留集的 48 位行人中，有 44 位無法從原圖取得可用的參考臉，因此計入全體行人的合格數為 **3/48**。
 
 ### 多張參考照的跨照片測試
 
-測試照片與參考照是不同檔案。合格裁圖須包含目標臉孔中心、排除其他已標註臉孔中心、保留至少 80% 的已標註可見人物框，且人物框 IoU 須達 0.50。這些照片多數是肖像或半身照，裁圖評分使用人物框。上方使用人物像素遮罩的全身測試整體為 3/48。
+測試照片與參考照是不同檔案。合格裁圖須包含目標臉孔中心、排除其他已標註臉孔中心、保留至少 80% 的已標註可見人物框，且人物框 IoU 須達 0.50。這些照片多數是肖像或半身照，裁圖評分使用人物框。
 
 | 資料集 | 單張參考照 | 兩張參考照 | 兩張參考照時，目標缺席正確略過 |
 | --- | --- | --- | --- |
@@ -111,28 +113,43 @@ solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cut
 
 | 端到端測試 | 矩形裁切 | 透明去背 |
 | --- | ---: | ---: |
-| 密集合照，從同一張相片擷取參考照，評估臉孔分隔 | 27/39 | **36/39** |
+| 密集合照，從同一張相片擷取參考照，評估臉孔分隔 | 27/39 | **38/39** |
 | 有旁人的跨照片案例，使用兩張獨立參考照 | 6/9 | **7/9** |
-| Penn-Fudan 行人，評估可見人物像素 | 3/48 | **4/48** |
 
-Penn-Fudan 有 4 位行人可以取得可用參考臉，透明去背的 4 次都達到像素保留標準。其餘 44 位計入分母。跨照片的 9 個案例使用上方的框評分準則，並只在目標臉孔中心未被去除、旁人臉孔中心均變為透明時合格。修復用於開發的一個遮罩判定案例後，透明去背由 v0.3.0 的 6/9 升到 7/9。9 個目標缺席的案例均被略過。[合照逐例結果](benchmarks/cutout-groups.csv) · [跨照片結果](benchmarks/cutout-cross-crowds.csv) · [補充結果](benchmarks/cutout-secondary.csv) · [行人結果](benchmarks/cutout-pedestrians.csv)
+跨照片案例使用上方的框評分準則，並只在目標臉孔中心未被去除、旁人臉孔中心均變為透明時合格。9 個目標缺席的案例均被略過。[合照逐例結果](benchmarks/cutout-groups.csv) · [跨照片結果](benchmarks/cutout-cross-crowds.csv) · [補充結果](benchmarks/cutout-secondary.csv)
+
+#### Penn-Fudan 可見身體像素保留
+
+每張參考照都從對應的目標原圖擷取。全體分母計入無法取得可用參考照的行人。第二組資料也曾用於診斷失敗案例。
+
+| Penn-Fudan 測試組別 | 舊版矩形裁切 | 舊版透明去背 | v0.3.1 透明去背 |
+| --- | ---: | ---: | ---: |
+| 開發集，固定使用舊版可辨認的同 10 張參考照 | 5/10 | 8/10 | **10/10** |
+| 開發集，全部 36 位行人 | 5/36 | 8/36 | **15/36** |
+| 第二組，全部 48 位行人 | 3/48 | 4/48 | **12/48** |
+
+v0.3.1 在開發集中取得 16/36 張可用參考照，在第二組取得 14/48 張。以可用參考照計算，新版透明去背分別通過 **15/16** 和 **12/14**。舊版結果使用 commit `9814b00`。[開發集舊版去背](benchmarks/cutout-pedestrians-dev-baseline.csv) · [開發集新版結果](benchmarks/cutout-pedestrians-dev.csv) · [第二組新版結果](benchmarks/cutout-pedestrians.csv)
+
+#### DAVIS 2017 雙參考照測試
+
+SoloCrop 處理三段影片中的 26 張靜態畫格。每個目標的兩張參考照都取自同一段影片的其他畫格，目標有時背向鏡頭或與旁人重疊。使用同一套像素標準，37 個目標在場的案例有 **19/37** 合格，舊版 commit `9814b00` 為 **16/37**。兩版都正確略過全部 27 個目標缺席的案例。[測試畫格和參考照裁切位置](benchmarks/full_body.py) · [舊版結果](benchmarks/full-body-baseline.csv) · [v0.3.1 結果](benchmarks/full-body.csv)
 
 <details>
 <summary>評分準則與逐例結果</summary>
 
 - **跨照片裁切。** 裁圖須包含目標臉孔中心、排除其他已標註人物的臉孔中心，且人物框交並比 IoU ≥ 0.50。測試使用不同照片作參考，這些照片曾用於開發。[標註](benchmarks/cases.json) · [結果](benchmarks/results.csv)
 - **密集合照。** 裁圖只可包含所選的已標註臉孔中心。參考照取自原圖，39 次目標在場測試也計入參考照無法使用的案例。每張照片另測一次目標缺席。此指標衡量臉孔分隔。[結果](benchmarks/groups.csv)
-- **可見身體保留。** Penn-Fudan 的人物遮罩用於評分。合格裁圖須保留 ≥ 90% 的目標標註像素、裁圖內旁人像素佔已標註人物像素 ≤ 10%，且人物框 IoU ≥ 0.50。參考照取自原圖中標註人物框的上方三分之一。兩組樣本從依檔名排序的 170 張照片中每十張取一張，起點各異。這組照片原作保留評估，後來再次用於改良裁切規則。[開發集結果](benchmarks/pedestrians-dev.csv) · [保留集結果](benchmarks/pedestrians-holdout.csv)
+- **Penn-Fudan 取樣。** 兩組樣本從依檔名排序的 170 張照片中每十張取一張，起點各異。參考照取自原圖中標註人物框的上方三分之一，再放大兩倍。[開發集舊版矩形結果](benchmarks/pedestrians-dev.csv) · [第二組舊版矩形結果](benchmarks/pedestrians-holdout.csv)
 
 </details>
 
 <details>
 <summary>模型與裁切流程</summary>
 
-1. **比對臉孔。** dlib HOG 偵測臉孔，以五點地標對齊，再由 dlib ResNet v1 產生 128 維特徵。若多張臉符合門檻，最佳匹配必須夠接近參考照，且與次佳匹配的特徵距離至少相差 0.10。若整張照片找不到匹配，SoloCrop 會放大人物框上半部再找一次。有多張參考照時，會取最接近的兩張參考照的平均距離。
+1. **比對臉孔。** dlib HOG 偵測臉孔，以五點地標對齊，再由 dlib ResNet v1 產生 128 維特徵。若 HOG 漏掉目標，SoloCrop 可使用隨套件提供的 YuNet 偵測器，也會搜尋放大後的人物框上半部。有多張參考照時，會取最接近的兩張參考照的平均距離。[YuNet 模型和授權](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet)
 2. **定位身體。** MobileNet-SSD 以 300 × 300 解析度偵測人物，信心門檻為 0.45。人物框重疊時，SoloCrop 依臉孔在人物框中的位置配對，兩者須有明確的相互對應才會採用。
 3. **裁切原圖。** 前後排人物可用垂直裁切分隔臉孔，前提是能保留至少 80% 的偵測人物框高度。原裁切方法失敗時，會比較不同裁切邊界。備用裁切保留目標臉孔以及至少 80% 的人物框高度和 60% 的寬度，必要時避開旁人偵測臉框的中央區域。若重疊的旁人框沒有可用的臉孔定位，則必須排除整個旁人框，並保留至少 90% 的估算目標人物框面積。
-4. **輸出透明去背圖。** 使用 `--cutout` 時，Mask R-CNN 會估算人物遮罩。若多個相似遮罩都包含目標臉孔，SoloCrop 可以選擇與已獨立定位的旁人遮罩重疊明顯較少的候選。若仍無法判定，則略過該張相片。
+4. **輸出透明去背圖。** 使用 `--cutout` 時，Mask R-CNN 會估算人物遮罩。當多個遮罩在目標臉孔重疊時，SoloCrop 會檢查旁人重疊程度及臉孔涵蓋範圍。工具會保留與遮罩相連、模型認為屬於目標、且沒有被其他人物遮罩佔用的邊緣像素。
 
 </details>
 
@@ -173,7 +190,14 @@ python benchmarks/multi_reference.py deepface-fixtures
 python benchmarks/groups.py dlib-fixtures/examples/faces --cutout
 python benchmarks/multi_reference.py deepface-fixtures --cutout --with-bystanders
 python benchmarks/multi_reference.py face-fixtures --cutout --cases benchmarks/multi-reference-secondary.json
+python benchmarks/pedestrians.py pedestrian-fixtures --cutout
 python benchmarks/pedestrians.py pedestrian-fixtures --offset 5 --cutout
+```
+
+下載並解壓縮 DAVIS 2017 的 480p 驗證資料。執行雙參考照像素測試時，請指定含有 `JPEGImages` 和 `Annotations` 的資料夾。[DAVIS 資料集](https://davischallenge.org/davis2017/code.html)
+
+```sh
+python benchmarks/full_body.py DAVIS
 ```
 
 ```sh
