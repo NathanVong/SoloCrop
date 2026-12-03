@@ -15,14 +15,14 @@ from solocrop.segmentation import Segmenter, matched_matte
 from solocrop.vision import Detector, ReferenceSet, Skip
 
 
-def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False):
+def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False, group_crop=False):
     cases = json.loads(manifest.read_text())
     revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
     if revision != cases["revision"]:
         raise ValueError(f"Expected fixture revision {cases['revision']}")
     photos = checkout / cases["dataset"]
     detector = Detector(prepare(model_dir, include_body=not cutout))
-    segmenter = Segmenter(model_dir) if cutout else None
+    segmenter = Segmenter(model_dir) if cutout or group_crop else None
     references = {}
     names = list(cases["references"])
     present_identities = {}
@@ -60,6 +60,13 @@ def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False)
 
                         def includes(point):
                             return matte.getpixel((int(point[0] * image.width), int(point[1] * image.height)))
+                    elif group_crop:
+                        frame, alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
+                        crop = np.array(frame) / scale
+
+                        def includes(point):
+                            return contains(crop, point) and alpha.getpixel(
+                                (int(point[0] * image.width), int(point[1] * image.height)))
                     else:
                         crop = np.array(detector.crop(image, ref, 0.52, 0.04)) / scale
 
@@ -87,10 +94,12 @@ if __name__ == "__main__":
     parser.add_argument("checkout", type=Path)
     parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models")
     parser.add_argument("--cases", type=Path, default=Path(__file__).with_name("multi-reference.json"))
-    parser.add_argument("--cutout", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--group-crop", action="store_true")
+    modes.add_argument("--cutout", action="store_true")
     parser.add_argument("--with-bystanders", action="store_true",
                         help="Only score photos with annotated bystander faces")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["photo", "reference", "present", "reference_count", "crop", "iou", "visible_box_coverage", "skip_reason"])
-    writer.writerows(evaluate(args.checkout, args.model_dir, args.cases, args.cutout, args.with_bystanders))
+    writer.writerows(evaluate(args.checkout, args.model_dir, args.cases, args.cutout, args.with_bystanders, args.group_crop))

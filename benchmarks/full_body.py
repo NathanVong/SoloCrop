@@ -34,8 +34,8 @@ def portrait(path, box):
     return crop.resize((crop.width * 2, crop.height * 2), Image.Resampling.LANCZOS)
 
 
-def evaluate(folder, model_dir):
-    detector = Detector(prepare(model_dir, include_body=False))
+def evaluate(folder, model_dir, group_crop=False):
+    detector = Detector(prepare(model_dir, include_body=group_crop))
     segmenter = Segmenter(model_dir)
     photos = folder / "JPEGImages" / "480p"
     labels = folder / "Annotations" / "480p"
@@ -58,7 +58,12 @@ def evaluate(folder, model_dir):
                 target = (annotated == key[1]) if key[0] == sequence else np.zeros_like(annotated, dtype=bool)
                 present = target.any()
                 try:
-                    matte = matched_matte(image, detector, references[key], 0.52, predictions)
+                    if group_crop:
+                        frame_box, alpha = segmenter.group_frame(image, detector, references[key], 0.52, 0.04, predictions)
+                        matte = Image.new("L", image.size)
+                        matte.paste(alpha.crop(frame_box), frame_box)
+                    else:
+                        matte = matched_matte(image, detector, references[key], 0.52, predictions)
                 except Skip as error:
                     yield sequence, frame, *key, int(present), "skip", "", "", "", str(error)
                     continue
@@ -83,8 +88,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="DAVIS directory containing JPEGImages and Annotations")
     parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models")
+    parser.add_argument("--group-crop", action="store_true")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["sequence", "frame", "reference_sequence", "instance", "present", "result",
                      "target_retention", "labelled_bystander_fraction", "body_iou", "skip_reason"])
-    writer.writerows(evaluate(args.folder, args.model_dir))
+    writer.writerows(evaluate(args.folder, args.model_dir, args.group_crop))

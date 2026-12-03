@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solocrop-cli"
-version = "0.3.1"
+version = "0.4.0"
 description = "Crop a photo collection around one selected person, locally."
 readme = "README.md"
 keywords = ["photo-cropping", "photo-processing", "computer-vision", "face-recognition", "cli", "offline"]

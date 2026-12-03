@@ -6,7 +6,7 @@ import cv2
 from PIL import Image, ImageOps
 
 from .models import prepare
-from .vision import Detector, ReferenceSet, Skip
+from .vision import Detector, ReferenceSet, Skip, UnusableReference
 
 FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 
@@ -58,7 +58,8 @@ def run(args):
     if not files:
         raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
     segmenter = None
-    if args.cutout:
+    group_crop = getattr(args, "group_crop", False)
+    if args.cutout or group_crop:
         from .segmentation import Segmenter
 
         segmenter = Segmenter(args.model_dir)
@@ -67,8 +68,14 @@ def run(args):
     for path in references:
         try:
             descriptors.append(detector.reference(read_image(path)))
+        except UnusableReference as err:
+            if len(references) == 1:
+                raise ValueError(f"{path}: {err}") from err
+            print(f"Skipped reference / 略過參考照 {path}｜{err}", file=sys.stderr)
         except (ValueError, OSError, RuntimeError, Image.DecompressionBombError) as err:
             raise ValueError(f"{path}: {err}") from err
+    if not descriptors:
+        raise ValueError("No usable reference portraits / 沒有可用的參考人像")
     reference = descriptors[0] if len(descriptors) == 1 else ReferenceSet(tuple(descriptors))
     output.mkdir(parents=True, exist_ok=True)
     saved = skipped = errors = 0
@@ -78,7 +85,12 @@ def run(args):
             if dest.exists():
                 raise Skip("Output already exists / 輸出檔已存在")
             photo = read_image(path)
-            if segmenter:
+            if group_crop:
+                frame, alpha = segmenter.group_frame(photo, detector, reference, args.threshold, args.padding)
+                patch = photo.crop(frame)
+                cropped = Image.new("RGBA", patch.size)
+                cropped.paste(patch, (0, 0), alpha.crop(frame))
+            elif segmenter:
                 cropped = segmenter.cutout(photo, detector, reference, args.threshold, args.padding)
             else:
                 cropped = photo.crop(detector.crop(photo, reference, args.threshold, args.padding))
@@ -110,7 +122,9 @@ def main(argv=None):
     parser.add_argument("--output", "-o", type=Path, help="Output directory (default: solocrop-output inside the photo folder) / 輸出資料夾（預設為輸入目錄下的 solocrop-output）")
     parser.add_argument("--padding", type=float, default=0.04, help="Margin per side (default: 0.04) / 每邊留白比例（預設 0.04）")
     parser.add_argument("--threshold", type=float, default=0.52, help="Maximum face distance; smaller is stricter (default: 0.52) / 臉孔比對距離上限，越小越嚴格（預設 0.52）")
-    parser.add_argument("--cutout", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--group-crop", action="store_true", help="Retain the scene and mask neighbouring people in a PNG / 保留場景並將旁人變成透明，輸出 PNG")
+    modes.add_argument("--cutout", action="store_true",
                         help="Save a transparent PNG of the matched person / 輸出指定人物的透明背景 PNG")
     parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models",
                         help="Model cache directory / 模型快取目錄")

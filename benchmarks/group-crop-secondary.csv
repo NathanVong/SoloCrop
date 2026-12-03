@@ -1,0 +1,17 @@
+photo,reference,present,reference_count,crop,iou,visible_box_coverage,skip_reason
+knn_examples/test/kit_with_rose.jpg,Kit,1,1,correct,0.9471,1.0,
+knn_examples/test/kit_with_rose.jpg,Kit,1,2,correct,0.9471,1.0,
+knn_examples/test/kit_with_rose.jpg,Obama,0,1,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/kit_with_rose.jpg,Obama,0,2,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/kit_with_rose.jpg,Rose,1,1,correct,0.7978,1.0,
+knn_examples/test/kit_with_rose.jpg,Rose,1,2,correct,0.7978,1.0,
+knn_examples/test/kit_with_rose.jpg,Alex,0,1,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/kit_with_rose.jpg,Alex,0,2,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/obama_and_biden.jpg,Biden,1,1,correct,0.9064,1.0,
+knn_examples/test/obama_and_biden.jpg,Biden,1,2,correct,0.9064,1.0,
+knn_examples/test/obama_and_biden.jpg,Kit,0,1,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/obama_and_biden.jpg,Kit,0,2,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/obama_and_biden.jpg,Obama,1,1,correct,0.8798,0.9427,
+knn_examples/test/obama_and_biden.jpg,Obama,1,2,correct,0.8798,0.9427,
+knn_examples/test/obama_and_biden.jpg,Rose,0,1,skip,,,No matching face / 沒有相符臉孔
+knn_examples/test/obama_and_biden.jpg,Rose,0,2,skip,,,No matching face / 沒有相符臉孔

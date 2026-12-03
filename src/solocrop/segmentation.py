@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from .models import ensure_model
-from .vision import Skip
+from .vision import Skip, crop_box
 
 WEIGHTS_BASE = "https://download.pytorch.org/models/"
 WEIGHTS_NAME = "maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth"
@@ -131,8 +131,8 @@ class Segmenter:
             from torchvision.transforms.functional import pil_to_tensor
         except ImportError as err:
             raise RuntimeError(
-                "Cutout needs the optional dependencies. Install solocrop-cli[cutout]. "
-                "/ 透明去背需要額外套件，請安裝 solocrop-cli[cutout]。"
+                "Group crops and cutouts need the optional dependencies. Install solocrop-cli[cutout]. "
+                "/ 合照裁切和透明去背需要額外套件，請安裝 solocrop-cli[cutout]。"
             ) from err
 
         self.torch = torch
@@ -157,6 +157,35 @@ class Segmenter:
         boxes *= np.array([sx, sy, sx, sy], dtype=boxes.dtype)
         masks = predictions["masks"][people, 0].numpy()
         return boxes, masks
+
+    def group_frame(self, image, detector, reference, threshold, padding, predictions=None):
+        """Frame the visible subject and remove neighbouring people from the scene."""
+        boxes, probabilities = self.predict(image) if predictions is None else predictions
+        faces, target = detector.locate(image, reference, threshold, boxes)
+        neighbours = [face for i, face in enumerate(faces) if i != target]
+        index = select_mask(probabilities >= 0.50, faces[target], image.size, bystanders=neighbours)
+        subject = refine_mask(probabilities, index)
+        foreign = np.zeros_like(subject)
+        for i, probability in enumerate(probabilities):
+            if i != index:
+                foreign |= probability >= 0.35
+        foreign &= ~subject
+        alpha = Image.fromarray((~foreign).astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
+        for face in neighbours:
+            alpha.paste(0, tuple(map(int, face)))
+
+        silhouette = Image.fromarray(subject).resize(image.size, Image.Resampling.NEAREST)
+        left, top, right, bottom = silhouette.getbbox()
+        dx = math.ceil((right - left) * padding)
+        dy = math.ceil((bottom - top) * padding)
+        frame = (max(0, left - dx), max(0, top - dy),
+                 min(image.width, right + dx), min(image.height, bottom + dy))
+        try:
+            body = crop_box(image.size, faces, target, detector.body_boxes(image), padding)
+        except Skip:
+            return frame, alpha
+        return (min(frame[0], body[0]), min(frame[1], body[1]),
+                max(frame[2], body[2]), max(frame[3], body[3])), alpha
 
     def cutout(self, image, detector, reference, threshold, padding):
         matte = matched_matte(image, detector, reference, threshold, self.predict(image))

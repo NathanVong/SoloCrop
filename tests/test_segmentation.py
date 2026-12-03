@@ -1,9 +1,10 @@
 import unittest
+from unittest.mock import Mock
 
 import numpy as np
 from PIL import Image
 
-from solocrop.segmentation import refine_mask, render_cutout, select_mask
+from solocrop.segmentation import Segmenter, refine_mask, render_cutout, select_mask
 from solocrop.vision import Skip
 
 
@@ -66,3 +67,19 @@ class SegmentationTests(unittest.TestCase):
         expected = np.zeros((9, 9), dtype=bool)
         expected[2:7, 2:5] = True
         np.testing.assert_array_equal(refine_mask(probabilities, 0), expected)
+
+    def test_group_crop_preserves_background_and_masks_neighbour(self):
+        scene = Image.new("RGB", (20, 16))
+        masks = np.zeros((2, 16, 20), dtype=np.float32)
+        masks[0, 2:14, 3:9] = 1
+        masks[1, 3:12, 9:15] = 1
+        faces = [(4, 3, 7, 6), (10, 3, 13, 6)]
+        detector = Mock()
+        detector.locate.return_value = (faces, 0)
+        detector.body_boxes.return_value = []
+        engine = Segmenter.__new__(Segmenter)
+        frame, alpha = engine.group_frame(scene, detector, None, 0.52, 0.3, ([], masks))
+        self.assertEqual(frame, (1, 0, 11, 16))
+        self.assertEqual(alpha.getpixel((4, 4)), 255)  # Target
+        self.assertEqual(alpha.getpixel((2, 1)), 255)  # Background
+        self.assertEqual(alpha.getpixel((9, 9)), 0)    # Bystander's torso

@@ -13,9 +13,9 @@ from solocrop.segmentation import Segmenter, matched_matte
 from solocrop.vision import Detector, Skip
 
 
-def evaluate(folder, model_dir, offset, cutout=False):
+def evaluate(folder, model_dir, offset, cutout=False, group_crop=False):
     detector = Detector(prepare(model_dir, include_body=not cutout))
-    segmenter = Segmenter(model_dir) if cutout else None
+    segmenter = Segmenter(model_dir) if cutout or group_crop else None
     # Sample by filename, before checking face visibility or running detection.
     images = sorted((folder / "PNGImages").glob("*.png"))
     if len(images) != 170:
@@ -44,12 +44,16 @@ def evaluate(folder, model_dir, offset, cutout=False):
                 continue
             ref = detector.reference(enlarged)
             try:
-                if cutout:
+                if segmenter:
                     if predictions is None:
                         predictions = segmenter.predict(image)
-                    matte = matched_matte(image, detector, ref, 0.52, predictions)
-                    l, t, r, b = matte.getbbox()
-                    region = labels[np.asarray(matte) != 0]
+                    if group_crop:
+                        (l, t, r, b), alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
+                        region = labels[t:b, l:r][np.asarray(alpha)[t:b, l:r] != 0]
+                    else:
+                        matte = matched_matte(image, detector, ref, 0.52, predictions)
+                        l, t, r, b = matte.getbbox()
+                        region = labels[np.asarray(matte) != 0]
                 else:
                     l, t, r, b = detector.crop(image, ref, 0.52, 0.04)
                     region = labels[t:b, l:r]
@@ -69,10 +73,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--model-dir", type=Path, default=Path.home()/".solocrop/models")
-    parser.add_argument("--offset", type=int, choices=(0, 5), default=0,
-                        help="0 selects development photos; 5 selects the disjoint holdout")
-    parser.add_argument("--cutout", action="store_true")
+    parser.add_argument("--offset", type=int, choices=range(10), default=0,
+                        help="Index of the first photo when sampling every tenth file (development: 0, second: 5, additional: 2)")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--cutout", action="store_true")
+    modes.add_argument("--group-crop", action="store_true")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["photo", "instance", "result", "target_retention", "bystander_foreground_fraction", "body_iou"])
-    writer.writerows(evaluate(args.folder, args.model_dir, args.offset, args.cutout))
+    writer.writerows(evaluate(args.folder, args.model_dir, args.offset, args.cutout, args.group_crop))

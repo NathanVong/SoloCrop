@@ -144,3 +144,14 @@
 | `Output already exists` | 查看既有裁圖，或改用新的 `-o` 資料夾重跑以比較結果。 |
 
 執行 `solocrop --help` 可查看所有參數。[CLI 選項](../README.zh-Hant.md#cli-選項)
+
+## 保留合照中的場景
+
+1. 將同一人的兩張或以上單人照放入 `reference-photos/`，把合照放入 `album/`。
+2. 在已啟用的虛擬環境、專案根目錄中執行以下指令。
+3. 打開 `picks/` 裡的 PNG。透明區域是被移除的旁人，背景仍然可見。若一組參考照中有相片偵測到零張或多張臉孔，CLI 會列出檔名並繼續使用其餘可用人像；所有參考照都無法使用時會停止。
+
+```sh
+python -m pip install ".[cutout]"
+solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
+```

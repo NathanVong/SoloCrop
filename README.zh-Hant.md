@@ -75,6 +75,18 @@ solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cut
 solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
 ```
 
+### 保留場景的合照裁切
+
+將同一人物的兩張清晰單人照放進 `reference-photos/`，把待處理的合照放進 `album/`。安裝上方的 `cutout` 額外套件後執行下列指令。
+
+```sh
+solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
+```
+
+打開 `picks/` 裡的 PNG。SoloCrop 會把人物遮罩和身體偵測框合併取景，保留周圍背景，並把偵測到的旁人像素變成透明。人物重疊時可能出現透明缺口；漏偵測的旁人也可能留在圖中。
+
+![六人合照中站立人物的實際輸出](docs/gallery/six/group/standing.png)
+
 ## CLI 選項
 
 | 參數 | 預設 | 用途 |
@@ -84,6 +96,7 @@ solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
 | `-o, --output` | `<folder>/solocrop-output` | 輸出目錄 |
 | `--padding` | `0.04` | 每邊要求預留的比例 |
 | `--threshold` | `0.52` | 臉部距離上限。數值越小越嚴格。 |
+| `--group-crop` | 關閉 | 保留背景，將能分辨的旁人變透明，輸出 PNG |
 | `--cutout` | 關閉 | 輸出透明 PNG |
 | `--model-dir` | `~/.solocrop/models` | 模型快取目錄 |
 
@@ -117,6 +130,14 @@ solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
 | 有旁人的跨照片案例，使用兩張獨立參考照 | 6/9 | **7/9** |
 
 跨照片案例使用上方的框評分準則，並只在目標臉孔中心未被去除、旁人臉孔中心均變為透明時合格。9 個目標缺席的案例均被略過。[合照逐例結果](benchmarks/cutout-groups.csv) · [跨照片結果](benchmarks/cutout-cross-crowds.csv) · [補充結果](benchmarks/cutout-secondary.csv)
+
+### v0.4.0 合照裁切實測
+
+使用兩張獨立參考照時，`--group-crop` 在同一組 9 個目標在場案例中通過 **9/9**（矩形裁切 6/9，透明去背 7/9），也正確略過 9/9 個目標缺席案例。這 9 次測試來自 7 張用於開發的相片，使用一張參考照也得到相同結果。評分檢查 PNG 的取景範圍，以及目標和旁人臉孔中心的可見性。此項測試沒有標註每個人的身體像素。[DeepFace 逐例結果](benchmarks/group-crop-deepface.csv) · [face_recognition 逐例結果](benchmarks/group-crop-secondary.csv)
+
+在有身體像素標註的 Penn-Fudan 上，合照裁切通過開發組 **15/36**、第二組 **13/48**，以及新增的互不重疊抽樣組（檔名偏移 2）**11/46**。三組分別有 20、34 和 30 個案例無法建立參考人像，全部計入分母。[開發組](benchmarks/group-crop-pedestrians-dev.csv) · [第二組](benchmarks/group-crop-pedestrians-second.csv) · [新增抽樣組](benchmarks/group-crop-pedestrians-additional.csv)
+
+DAVIS 2017 以其他畫格作參考照，套用相同的身體像素評分準則。`--group-crop` 通過 **23/37** 個目標在場案例，亦正確略過 27/27 個目標缺席案例。[DAVIS 逐例結果](benchmarks/group-crop-full-body.csv)
 
 #### Penn-Fudan 可見身體像素保留
 
@@ -187,6 +208,9 @@ python benchmarks/multi_reference.py deepface-fixtures
 安裝透明去背的選用套件後，可重跑兩種輸出比較。
 
 ```sh
+python benchmarks/multi_reference.py deepface-fixtures --group-crop --with-bystanders
+python benchmarks/multi_reference.py face-fixtures --group-crop --with-bystanders --cases benchmarks/multi-reference-secondary.json
+python benchmarks/pedestrians.py pedestrian-fixtures --group-crop --offset 2
 python benchmarks/groups.py dlib-fixtures/examples/faces --cutout
 python benchmarks/multi_reference.py deepface-fixtures --cutout --with-bystanders
 python benchmarks/multi_reference.py face-fixtures --cutout --cases benchmarks/multi-reference-secondary.json
@@ -198,6 +222,7 @@ python benchmarks/pedestrians.py pedestrian-fixtures --offset 5 --cutout
 
 ```sh
 python benchmarks/full_body.py DAVIS
+python benchmarks/full_body.py DAVIS --group-crop
 ```
 
 ```sh

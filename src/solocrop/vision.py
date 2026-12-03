@@ -12,6 +12,10 @@ class Skip(ValueError):
     """A photo cannot be cropped confidently."""
 
 
+class UnusableReference(ValueError):
+    """A reference photo has zero or multiple detected faces."""
+
+
 @dataclass(frozen=True)
 class ReferenceSet:
     """Embeddings grouped by physical reference photo."""
@@ -217,7 +221,7 @@ class Detector:
     def reference(self, image):
         _, vectors = self.reference_embeddings(image)
         if len(vectors) != 1:
-            raise ValueError(f"Expected one reference face; detected {len(vectors)} / 參考照須有一張可辨識的臉孔，目前偵測到 {len(vectors)} 張")
+            raise UnusableReference(f"Expected one reference face; detected {len(vectors)} / 參考照須有一張可辨識的臉孔，目前偵測到 {len(vectors)} 張")
         original = vectors[0]
         _, flipped = self.reference_embeddings(ImageOps.mirror(image))
         if len(flipped) == 1 and np.linalg.norm(original - flipped[0]) <= 0.52:

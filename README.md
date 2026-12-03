@@ -75,6 +75,18 @@ The result is `cutouts/group.jpg.png`. The first cutout downloads about 177 MiB 
 solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
 ```
 
+### Group crops with the scene intact
+
+Put two clear portraits of the same person in `reference-photos/` and your group photos in `album/`. Install the `cutout` extra above, then run the command below.
+
+```sh
+solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
+```
+
+Open the PNGs in `picks/`. SoloCrop frames the union of the target silhouette and the available body detection, keeps the surrounding scene, and makes detected bystander pixels transparent. Overlapping people can leave transparent gaps, and missed detections can leave parts of a bystander visible.
+
+![Group-crop output for the standing subject in the six-person photo](docs/gallery/six/group/standing.png)
+
 ## CLI options
 
 | Argument | Default | Purpose |
@@ -84,6 +96,7 @@ solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
 | `-o, --output` | `<folder>/solocrop-output` | Output directory |
 | `--padding` | `0.04` | Requested margin on each side |
 | `--threshold` | `0.52` | Maximum face distance. Lower values are stricter. |
+| `--group-crop` | Off | Keep the scene and mask detected bystanders in a PNG |
 | `--cutout` | Off | Save a transparent PNG |
 | `--model-dir` | `~/.solocrop/models` | Model cache directory |
 
@@ -117,6 +130,14 @@ The reference and album images are different files. A qualifying crop must conta
 | Cross-photo cases with bystanders and two independent references | 6/9 | **7/9** |
 
 The cross-photo cases use the box criteria above and require the target face centre to stay visible and the labelled bystander face centres to be transparent. All 9 absent targets were skipped. [Crowded results](benchmarks/cutout-groups.csv) · [Cross-photo results](benchmarks/cutout-cross-crowds.csv) · [Secondary results](benchmarks/cutout-secondary.csv)
+
+### v0.4.0 group-crop results
+
+With two independent reference portraits, `--group-crop` passed **9/9** target-present trials on the same bystander cases (rectangle 6/9, cutout 7/9) and skipped 9/9 absent targets. One reference gave the same result on these seven development photos. The score checks PNG framing and visibility at target and bystander face centres. These photos have no pixel-level body annotations. [DeepFace cases](benchmarks/group-crop-deepface.csv) · [face_recognition cases](benchmarks/group-crop-secondary.csv)
+
+On Penn-Fudan's labelled body pixels, group crop passed **15/36** development cases, **13/48** on the second split and **11/46** on an additional disjoint sample (filename offset 2). Reference creation failed for 20, 34 and 30 cases, respectively. All count toward the denominators. [Development](benchmarks/group-crop-pedestrians-dev.csv) · [Second split](benchmarks/group-crop-pedestrians-second.csv) · [Additional sample](benchmarks/group-crop-pedestrians-additional.csv)
+
+On DAVIS 2017, with reference portraits from different frames and the same body-pixel criteria, `--group-crop` passed **23/37** target-present trials and skipped 27/27 absent targets. [Per-trial DAVIS results](benchmarks/group-crop-full-body.csv)
 
 #### Penn-Fudan visible-body pixel retention
 
@@ -187,6 +208,9 @@ python benchmarks/multi_reference.py deepface-fixtures
 After installing the cutout extra, reproduce the transparent-output scores.
 
 ```sh
+python benchmarks/multi_reference.py deepface-fixtures --group-crop --with-bystanders
+python benchmarks/multi_reference.py face-fixtures --group-crop --with-bystanders --cases benchmarks/multi-reference-secondary.json
+python benchmarks/pedestrians.py pedestrian-fixtures --group-crop --offset 2
 python benchmarks/groups.py dlib-fixtures/examples/faces --cutout
 python benchmarks/multi_reference.py deepface-fixtures --cutout --with-bystanders
 python benchmarks/multi_reference.py face-fixtures --cutout --cases benchmarks/multi-reference-secondary.json
@@ -198,6 +222,7 @@ Download and extract the DAVIS 2017 480p validation data. Pass the directory con
 
 ```sh
 python benchmarks/full_body.py DAVIS
+python benchmarks/full_body.py DAVIS --group-crop
 ```
 
 ```sh

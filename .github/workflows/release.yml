@@ -52,6 +52,7 @@ jobs:
             python -m pip install "${wheel}[cutout]"
           done
           python tests/gallery_smoke.py --cutout
+          python tests/gallery_smoke.py --group-crop
       - uses: actions/upload-artifact@v4
         with:
           name: python-distributions

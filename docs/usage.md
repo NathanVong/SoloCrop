@@ -144,3 +144,14 @@ Start with the included six-person photo. Then use the same commands with your o
 | `Output already exists` | Look for the existing crop, or rerun with a new `-o` folder to compare results. |
 
 Run `solocrop --help` for the full list of arguments. [CLI options](../README.md#cli-options)
+
+## Keep the scene in a group photo
+
+1. Put two or more solo portraits of the same person in `reference-photos/` and the group photos in `album/`.
+2. Run the following commands from the project root in your active virtual environment.
+3. Open the PNGs in `picks/`. Transparent areas show where bystanders were removed. The background stays visible. If a reference set contains a portrait with zero or multiple detected faces, the CLI lists it and continues with the usable portraits. It stops if none are usable.
+
+```sh
+python -m pip install ".[cutout]"
+solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
+```
