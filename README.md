@@ -102,7 +102,7 @@ Open the PNGs in `picks/`. SoloCrop frames the union of the target silhouette an
 
 ## Benchmarks
 
-[Model comparison and per-case diagnostics](docs/model-study.md)
+[Model comparison and per-case diagnostics](docs/model-study.md) · [Face and full-body re-identification evaluation](docs/reid-study.md)
 
 Use `--cutout` when you need to preserve the visible person in a crowded frame. The pixel tests below require at least 90% of the target's labelled pixels, at most 10% bystander pixels among retained labelled person pixels, and body-box IoU of at least 0.50.
 

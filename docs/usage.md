@@ -155,3 +155,14 @@ Run `solocrop --help` for the full list of arguments. [CLI options](../README.md
 python -m pip install ".[cutout]"
 solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 ```
+
+## Add full-body references alongside face portraits
+
+`--reid` matches faces and uses OSNet for body appearance when face evidence is insufficient. Supply one clear face portrait and one or two photos that show the same person's visible body. Appearance matching works best within an event when clothing is similar.
+
+Run the following from the project root in your active Python environment. The output PNGs keep the scene and make detected bystanders transparent. The first run downloads and verifies about 8 MiB of additional OSNet weights.
+
+```sh
+python -m pip install ".[cutout]"
+solocrop "./album" -r "./reference-photos" --reid -o "./picks"
+```

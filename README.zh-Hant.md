@@ -102,7 +102,7 @@ solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 
 ## 實測結果
 
-[模型比較與逐例診斷](docs/model-study.md)
+[模型比較與逐例診斷](docs/model-study.md) · [臉孔與全身再辨識測試](docs/reid-study.zh-Hant.md)
 
 要在密集合照中保留目標的可見身體，可用 `--cutout`。下方的像素測試要求保留至少 90% 的目標標註像素，旁人佔輸出中已標註人物像素的比例不超過 10%，且人物框 IoU 至少達 0.50。
 

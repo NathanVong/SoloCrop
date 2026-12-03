@@ -155,3 +155,14 @@
 python -m pip install ".[cutout]"
 solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 ```
+
+## 用全身參考照補足臉孔比對
+
+`--reid` 會用臉孔辨認目標，並在臉孔證據不足時，用 OSNet 比較人物外觀。準備一張清楚的臉部近照，再加一至兩張同一人的可見全身照。全身外觀比對最適合同一場活動中衣著相近的照片。
+
+在已啟用的 Python 環境、專案根目錄中執行以下指令。結果會輸出為 PNG，保留周圍場景，並將偵測到的旁人變成透明。首次執行會下載並校驗額外約 8 MiB 的 OSNet 權重。
+
+```sh
+python -m pip install ".[cutout]"
+solocrop "./album" -r "./reference-photos" --reid -o "./picks"
+```

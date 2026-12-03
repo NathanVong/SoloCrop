@@ -9,13 +9,15 @@ from PIL import Image
 
 from solocrop.cli import read_image
 from solocrop.models import prepare
+from solocrop.reid import AppearanceMatcher
 from solocrop.segmentation import Segmenter, matched_matte
-from solocrop.vision import Detector, Skip
+from solocrop.vision import Detector, Skip, UnusableReference
 
 
-def evaluate(folder, model_dir, offset, cutout=False, group_crop=False):
+def evaluate(folder, model_dir, offset, cutout=False, group_crop=False, reid=False):
     detector = Detector(prepare(model_dir, include_body=not cutout))
-    segmenter = Segmenter(model_dir) if cutout or group_crop else None
+    segmenter = Segmenter(model_dir) if cutout or group_crop or reid else None
+    matcher = AppearanceMatcher(model_dir) if reid else None
     # Sample by filename, before checking face visibility or running detection.
     images = sorted((folder / "PNGImages").glob("*.png"))
     if len(images) != 170:
@@ -32,23 +34,34 @@ def evaluate(folder, model_dir, offset, cutout=False, group_crop=False):
             head = image.crop((x, y, right, y + max(1, (bottom-y)//3)))
             # Enlarging a small reference is allowed for every pedestrian.
             enlarged = head.resize((head.width * 2, head.height * 2))
-            faces, _ = detector.reference_embeddings(enlarged)
-            if len(faces) == 1:
-                l, t, r, b = faces[0]
-                fx, fy = int(x + (l+r)/4), int(y + (t+b)/4)
-                usable = 0 <= fx < image.width and 0 <= fy < image.height and labels[fy, fx] == label
+            if matcher:
+                try:
+                    ref = (matcher.reference(enlarged, detector, segmenter),)
+                except UnusableReference:
+                    yield path.name, label, "no_reference", "", "", ""
+                    continue
             else:
-                usable = False
-            if not usable:
-                yield path.name, label, "no_reference", "", "", ""
-                continue
-            ref = detector.reference(enlarged)
+                faces, _ = detector.reference_embeddings(enlarged)
+                if len(faces) == 1:
+                    l, t, r, b = faces[0]
+                    fx, fy = int(x + (l+r)/4), int(y + (t+b)/4)
+                    usable = 0 <= fx < image.width and 0 <= fy < image.height and labels[fy, fx] == label
+                else:
+                    usable = False
+                if not usable:
+                    yield path.name, label, "no_reference", "", "", ""
+                    continue
+                ref = detector.reference(enlarged)
             try:
                 if segmenter:
                     if predictions is None:
                         predictions = segmenter.predict(image)
-                    if group_crop:
-                        (l, t, r, b), alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
+                    if reid or group_crop:
+                        if matcher:
+                            frame, alpha = matcher.frame(image, detector, ref, 0.52, 0.04, predictions)
+                        else:
+                            frame, alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
+                        l, t, r, b = frame
                         region = labels[t:b, l:r][np.asarray(alpha)[t:b, l:r] != 0]
                     else:
                         matte = matched_matte(image, detector, ref, 0.52, predictions)
@@ -78,7 +91,8 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--cutout", action="store_true")
     modes.add_argument("--group-crop", action="store_true")
+    modes.add_argument("--reid", action="store_true")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["photo", "instance", "result", "target_retention", "bystander_foreground_fraction", "body_iou"])
-    writer.writerows(evaluate(args.folder, args.model_dir, args.offset, args.cutout, args.group_crop))
+    writer.writerows(evaluate(args.folder, args.model_dir, args.offset, args.cutout, args.group_crop, args.reid))

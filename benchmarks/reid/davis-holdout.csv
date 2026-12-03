@@ -1,0 +1,41 @@
+sequence,frame,reference_sequence,instance,present,result,target_retention,labelled_bystander_fraction,body_iou,skip_reason
+breakdance,16,breakdance,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+breakdance,16,judo,1,0,false_output,,,,
+breakdance,32,breakdance,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+breakdance,32,judo,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+breakdance,48,breakdance,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+breakdance,48,judo,1,0,false_output,,,,
+breakdance,64,breakdance,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+breakdance,64,judo,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+judo,4,judo,1,1,partial,0.0,0.0,0.0,
+judo,4,judo,2,1,skip,,,,No confident person match / 找不到可信的人物配對
+judo,4,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+judo,12,judo,1,1,pass,0.95,0.0278,0.784,
+judo,12,judo,2,1,skip,,,,No confident person match / 找不到可信的人物配對
+judo,12,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+judo,16,judo,1,1,partial,0.951,0.1412,0.7829,
+judo,16,judo,2,1,skip,,,,No confident person match / 找不到可信的人物配對
+judo,16,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+judo,24,judo,1,1,partial,1.0,0.13,0.8024,
+judo,24,judo,2,1,skip,,,,No confident person match / 找不到可信的人物配對
+judo,24,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+loading,8,loading,1,1,partial,1.0,0.1337,0.8691,
+loading,8,loading,3,1,pass,1.0,0.0548,0.9051,
+loading,8,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+loading,16,loading,1,1,pass,1.0,0.0847,0.8623,
+loading,16,loading,3,1,pass,1.0,0.0783,0.855,
+loading,16,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+loading,28,loading,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+loading,28,loading,3,1,skip,,,,No confident person match / 找不到可信的人物配對
+loading,28,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+loading,36,loading,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+loading,36,loading,3,1,skip,,,,No confident person match / 找不到可信的人物配對
+loading,36,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,16,parkour,1,1,pass,1.0,0.0,0.8146,
+parkour,16,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,36,parkour,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,36,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,56,parkour,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,56,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,76,parkour,1,1,skip,,,,No confident person match / 找不到可信的人物配對
+parkour,76,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對

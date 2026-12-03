@@ -57,17 +57,23 @@ def run(args):
                    and p.resolve() not in excluded)
     if not files:
         raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
-    segmenter = None
+    segmenter = matcher = None
     group_crop = getattr(args, "group_crop", False)
-    if args.cutout or group_crop:
+    reid = getattr(args, "reid", False)
+    if args.cutout or group_crop or reid:
         from .segmentation import Segmenter
 
         segmenter = Segmenter(args.model_dir)
+    if reid:
+        from .reid import AppearanceMatcher
+
+        matcher = AppearanceMatcher(args.model_dir)
     detector = Detector(prepare(args.model_dir, include_body=not args.cutout))
     descriptors = []
     for path in references:
         try:
-            descriptors.append(detector.reference(read_image(path)))
+            image = read_image(path)
+            descriptors.append(matcher.reference(image, detector, segmenter) if matcher else detector.reference(image))
         except UnusableReference as err:
             if len(references) == 1:
                 raise ValueError(f"{path}: {err}") from err
@@ -85,11 +91,16 @@ def run(args):
             if dest.exists():
                 raise Skip("Output already exists / 輸出檔已存在")
             photo = read_image(path)
-            if group_crop:
-                frame, alpha = segmenter.group_frame(photo, detector, reference, args.threshold, args.padding)
-                patch = photo.crop(frame)
-                cropped = Image.new("RGBA", patch.size)
-                cropped.paste(patch, (0, 0), alpha.crop(frame))
+            if group_crop or matcher:
+                from .segmentation import render_frame
+
+                if matcher:
+                    frame, alpha = matcher.frame(
+                        photo, detector, descriptors, args.threshold, args.padding, segmenter.predict(photo)
+                    )
+                else:
+                    frame, alpha = segmenter.group_frame(photo, detector, reference, args.threshold, args.padding)
+                cropped = render_frame(photo, alpha, frame)
             elif segmenter:
                 cropped = segmenter.cutout(photo, detector, reference, args.threshold, args.padding)
             else:
@@ -123,6 +134,7 @@ def main(argv=None):
     parser.add_argument("--padding", type=float, default=0.04, help="Margin per side (default: 0.04) / 每邊留白比例（預設 0.04）")
     parser.add_argument("--threshold", type=float, default=0.52, help="Maximum face distance; smaller is stricter (default: 0.52) / 臉孔比對距離上限，越小越嚴格（預設 0.52）")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--reid", action="store_true", help="Match reference faces and body appearance before group cropping / 結合臉孔和全身外觀辨認後裁切合照")
     modes.add_argument("--group-crop", action="store_true", help="Retain the scene and mask neighbouring people in a PNG / 保留場景並將旁人變成透明，輸出 PNG")
     modes.add_argument("--cutout", action="store_true",
                         help="Save a transparent PNG of the matched person / 輸出指定人物的透明背景 PNG")

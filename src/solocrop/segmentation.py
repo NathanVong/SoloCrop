@@ -110,17 +110,46 @@ def matched_matte(image, detector, reference, threshold, predictions):
 
 
 def render_cutout(image, matte, padding):
-    bounds = matte.getbbox()
+    bounds = padded_bounds(matte.getbbox(), image.size, padding)
+    return render_frame(image, matte, bounds)
+
+
+def padded_bounds(bounds, size, padding):
     if bounds is None:
         raise Skip("Empty person mask / 人物遮罩沒有可用像素")
     l, t, r, b = bounds
     dx, dy = math.ceil((r-l) * padding), math.ceil((b-t) * padding)
-    bounds = (max(0, l-dx), max(0, t-dy), min(image.width, r+dx), min(image.height, b+dy))
+    return max(0, l-dx), max(0, t-dy), min(size[0], r+dx), min(size[1], b+dy)
+
+
+def render_frame(image, matte, bounds):
     patch = image.crop(bounds)
     result = Image.new("RGBA", patch.size)
     # Drop excluded RGB pixels as well as their alpha values.
     result.paste(patch, (0, 0), matte.crop(bounds))
     return result
+
+
+def group_matte(image, probabilities, index, neighbours, padding, *, detector=None, face=None):
+    subject = refine_mask(probabilities, index)
+    foreign = np.zeros_like(subject)
+    for i, probability in enumerate(probabilities):
+        if i != index:
+            foreign |= probability >= 0.35
+    foreign &= ~subject
+    alpha = Image.fromarray((~foreign).astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
+    for face in neighbours:
+        alpha.paste(0, tuple(map(int, face)))
+    silhouette = Image.fromarray(subject).resize(image.size, Image.Resampling.NEAREST)
+    frame = padded_bounds(silhouette.getbbox(), image.size, padding)
+    if face is None:
+        return frame, alpha
+    try:
+        body = crop_box(image.size, [face, *neighbours], 0, detector.body_boxes(image), padding)
+    except Skip:
+        return frame, alpha
+    return (min(frame[0], body[0]), min(frame[1], body[1]),
+            max(frame[2], body[2]), max(frame[3], body[3])), alpha
 
 
 class Segmenter:
@@ -164,28 +193,7 @@ class Segmenter:
         faces, target = detector.locate(image, reference, threshold, boxes)
         neighbours = [face for i, face in enumerate(faces) if i != target]
         index = select_mask(probabilities >= 0.50, faces[target], image.size, bystanders=neighbours)
-        subject = refine_mask(probabilities, index)
-        foreign = np.zeros_like(subject)
-        for i, probability in enumerate(probabilities):
-            if i != index:
-                foreign |= probability >= 0.35
-        foreign &= ~subject
-        alpha = Image.fromarray((~foreign).astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
-        for face in neighbours:
-            alpha.paste(0, tuple(map(int, face)))
-
-        silhouette = Image.fromarray(subject).resize(image.size, Image.Resampling.NEAREST)
-        left, top, right, bottom = silhouette.getbbox()
-        dx = math.ceil((right - left) * padding)
-        dy = math.ceil((bottom - top) * padding)
-        frame = (max(0, left - dx), max(0, top - dy),
-                 min(image.width, right + dx), min(image.height, bottom + dy))
-        try:
-            body = crop_box(image.size, faces, target, detector.body_boxes(image), padding)
-        except Skip:
-            return frame, alpha
-        return (min(frame[0], body[0]), min(frame[1], body[1]),
-                max(frame[2], body[2]), max(frame[3], body[3])), alpha
+        return group_matte(image, probabilities, index, neighbours, padding, detector=detector, face=faces[target])
 
     def cutout(self, image, detector, reference, threshold, padding):
         matte = matched_matte(image, detector, reference, threshold, self.predict(image))

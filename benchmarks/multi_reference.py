@@ -11,18 +11,20 @@ import numpy as np
 from evaluate import area, contains, iou
 from solocrop.cli import read_image
 from solocrop.models import prepare
+from solocrop.reid import AppearanceMatcher
 from solocrop.segmentation import Segmenter, matched_matte
 from solocrop.vision import Detector, ReferenceSet, Skip
 
 
-def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False, group_crop=False):
+def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False, group_crop=False, reid=False):
     cases = json.loads(manifest.read_text())
     revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
     if revision != cases["revision"]:
         raise ValueError(f"Expected fixture revision {cases['revision']}")
     photos = checkout / cases["dataset"]
     detector = Detector(prepare(model_dir, include_body=not cutout))
-    segmenter = Segmenter(model_dir) if cutout or group_crop else None
+    segmenter = Segmenter(model_dir) if cutout or group_crop or reid else None
+    matcher = AppearanceMatcher(model_dir) if reid else None
     references = {}
     names = list(cases["references"])
     present_identities = {}
@@ -47,10 +49,15 @@ def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False,
         for person in (target, absent):
             if person not in references:
                 references[person] = tuple(
-                    detector.reference(read_image(photos / path)) for path in cases["references"][person]
+                    matcher.reference(read_image(photos / path), detector, segmenter) if matcher
+                    else detector.reference(read_image(photos / path))
+                    for path in cases["references"][person]
                 )
             portraits = references[person]
-            for size, ref in (("1", portraits[0]), ("2", ReferenceSet(portraits))):
+            profiles = (("1", portraits[:1]), ("2", portraits)) if matcher else (
+                ("1", portraits[0]), ("2", ReferenceSet(portraits))
+            )
+            for size, ref in profiles:
                 present = person == target
                 overlap, coverage, detail = "", "", ""
                 try:
@@ -60,8 +67,11 @@ def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False,
 
                         def includes(point):
                             return matte.getpixel((int(point[0] * image.width), int(point[1] * image.height)))
-                    elif group_crop:
-                        frame, alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
+                    elif reid or group_crop:
+                        if matcher:
+                            frame, alpha = matcher.frame(image, detector, ref, 0.52, 0.04, predictions)
+                        else:
+                            frame, alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
                         crop = np.array(frame) / scale
 
                         def includes(point):
@@ -96,10 +106,11 @@ if __name__ == "__main__":
     parser.add_argument("--cases", type=Path, default=Path(__file__).with_name("multi-reference.json"))
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--group-crop", action="store_true")
+    modes.add_argument("--reid", action="store_true")
     modes.add_argument("--cutout", action="store_true")
     parser.add_argument("--with-bystanders", action="store_true",
                         help="Only score photos with annotated bystander faces")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["photo", "reference", "present", "reference_count", "crop", "iou", "visible_box_coverage", "skip_reason"])
-    writer.writerows(evaluate(args.checkout, args.model_dir, args.cases, args.cutout, args.with_bystanders, args.group_crop))
+    writer.writerows(evaluate(args.checkout, args.model_dir, args.cases, args.cutout, args.with_bystanders, args.group_crop, args.reid))
