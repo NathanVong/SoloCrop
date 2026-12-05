@@ -1,6 +1,6 @@
 photo,instance,result,target_retention,bystander_foreground_fraction,body_iou
 FudanPed00006.png,1,pass,0.9925,0.0,0.8336
-FudanPed00006.png,2,partial,0.0184,0.0,0.7389
+FudanPed00006.png,2,skip,,,
 FudanPed00016.png,1,pass,1.0,0.0,0.8517
 FudanPed00016.png,2,pass,0.9991,0.0,0.8548
 FudanPed00016.png,3,pass,0.9696,0.0,0.8867
@@ -8,7 +8,7 @@ FudanPed00026.png,1,pass,1.0,0.0,0.8819
 FudanPed00026.png,2,pass,1.0,0.0,0.8678
 FudanPed00036.png,1,pass,0.9959,0.001,0.8177
 FudanPed00036.png,2,pass,1.0,0.0,0.8109
-FudanPed00036.png,3,partial,0.057,0.0,0.6423
+FudanPed00036.png,3,skip,,,
 FudanPed00036.png,4,pass,0.9989,0.0,0.8749
 FudanPed00046.png,1,pass,0.9984,0.0,0.7723
 FudanPed00046.png,2,pass,0.9972,0.0,0.8022

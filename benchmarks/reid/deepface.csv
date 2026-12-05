@@ -1,8 +1,8 @@
 photo,reference,present,reference_count,crop,iou,visible_box_coverage,skip_reason
 img54.jpg,Aniston,1,1,correct,0.9234,0.9924,
 img54.jpg,Aniston,1,2,correct,0.9234,0.9924,
-img54.jpg,Johansson,0,1,skip,,,No confident person match / 找不到可信的人物配對
-img54.jpg,Johansson,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img54.jpg,Johansson,0,1,incorrect,,,
+img54.jpg,Johansson,0,2,incorrect,,,
 img31.jpg,Damon,1,1,correct,0.802,0.828,
 img31.jpg,Damon,1,2,correct,0.802,0.828,
 img31.jpg,DiCaprio,0,1,skip,,,No confident person match / 找不到可信的人物配對
@@ -15,7 +15,7 @@ couple.jpg,Jolie,1,1,incorrect,0.6962,0.7229,
 couple.jpg,Jolie,1,2,incorrect,0.6962,0.7229,
 couple.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
 couple.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
-selfie-many-people.jpg,Jolie,1,1,correct,0.8374,1.0,
+selfie-many-people.jpg,Jolie,1,1,skip,,,No confident person match / 找不到可信的人物配對
 selfie-many-people.jpg,Jolie,1,2,correct,0.8374,1.0,
 selfie-many-people.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
 selfie-many-people.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對

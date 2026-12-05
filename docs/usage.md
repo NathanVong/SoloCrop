@@ -158,9 +158,9 @@ solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 
 ## Add full-body references alongside face portraits
 
-`--reid` matches faces and uses OSNet for body appearance when face evidence is insufficient. Supply one clear face portrait and one or two photos that show the same person's visible body. Appearance matching works best within an event when clothing is similar.
+`--reid` matches faces and uses OSNet for body appearance when face evidence is insufficient. Supply one clear face portrait and one or two photos that show the same person's visible body. Appearance matching compares OSNet features with and without the background, also checking an upside-down view and the colors inside the person mask. It works best within an event when clothing is similar. A crop selected by body appearance has a transparent background.
 
-Run the following from the project root in your active Python environment. The output PNGs keep the scene and make detected bystanders transparent. The first run downloads and verifies about 8 MiB of additional OSNet weights.
+Run the following from the project root in your active Python environment. When a face matches, the PNG keeps the scene and makes detected bystanders transparent. The first run downloads and verifies about 8 MiB of additional OSNet weights.
 
 ```sh
 python -m pip install ".[cutout]"

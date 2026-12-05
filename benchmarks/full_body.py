@@ -93,9 +93,10 @@ def evaluate(folder, model_dir, group_crop=False, reid=False, body_references=Fa
             for key in (*targets, absent):
                 target = (annotated == key[1]) if key[0] == sequence else np.zeros_like(annotated, dtype=bool)
                 present = target.any()
+                if matcher and not references[key]:
+                    yield sequence, frame, *key, int(present), "no_reference", "", "", "", ""
+                    continue
                 try:
-                    if matcher and not references[key]:
-                        raise Skip("No usable reference portraits / 沒有可用的參考人像")
                     if reid or group_crop:
                         if matcher:
                             frame_box, alpha = matcher.frame(image, detector, references[key], 0.52, 0.04, predictions)

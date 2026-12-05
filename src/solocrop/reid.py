@@ -4,9 +4,10 @@ import math
 
 import cv2
 import numpy as np
+from PIL import Image
 
 from .models import ensure_model
-from .segmentation import group_matte, select_mask
+from .segmentation import group_matte, padded_bounds, refine_mask, select_mask
 from .vision import ReferenceSet, Skip, UnusableReference
 
 WEIGHTS_BASE = "https://github.com/PINTO0309/BoT-SORT-ONNX-TensorRT/releases/download/onnx/"
@@ -22,6 +23,7 @@ class AppearanceReference:
     body: np.ndarray | None
     patch: np.ndarray | None
     close_face: bool
+    colors: np.ndarray | None
 
 
 def clipped_box(box, size):
@@ -104,6 +106,44 @@ def face_mask_match(probabilities, face, size):
     return clear_match(scores, 0.65, 0.16)
 
 
+def contradicts_face(image, detector, references, probabilities, selected):
+    faces, features = detector.reference_embeddings(image)
+    for face, feature in zip(faces, features):
+        if min(face[2] - face[0], face[3] - face[1]) < 26:
+            continue
+        if face_mask_match(probabilities, face, image.size) != selected:
+            continue
+        distance = min(np.linalg.norm(feature - descriptor) for photo in references for descriptor in photo)
+        if distance >= 0.62:
+            return True
+    return False
+
+
+def masked_appearance(image, box, probability):
+    left, top, right, bottom = box
+    foreground = cv2.resize(probability, image.size, interpolation=cv2.INTER_LINEAR) >= 0.5
+    foreground = foreground[top:bottom, left:right]
+    patch = np.asarray(image.crop(box))
+    lab = cv2.cvtColor(patch, cv2.COLOR_RGB2LAB)
+    bins = cv2.calcHist([lab], [0, 1, 2], foreground.astype(np.uint8), [8, 8, 8], [0, 256] * 3)
+    colors = np.sqrt(bins.ravel() / max(float(bins.sum()), 1))
+    clean = Image.fromarray(np.where(foreground[..., None], patch, np.uint8(127)))
+    return clean, colors
+
+
+def appearance_matte(image, probabilities, index, padding):
+    """Isolate the body in photos where no matched face can guide cropping."""
+    subject = probabilities[index]
+    competitor = np.zeros_like(subject)
+    for i, candidate in enumerate(probabilities):
+        if i != index:
+            np.maximum(competitor, candidate, out=competitor)
+    owned = refine_mask(probabilities, index)
+    owned &= (competitor < 0.35) | (subject + 0.12 >= competitor)
+    matte = Image.fromarray(owned.astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
+    return padded_bounds(matte.getbbox(), image.size, padding), matte
+
+
 class AppearanceMatcher:
     def __init__(self, model_dir):
         weights = ensure_model(model_dir, WEIGHTS_BASE, WEIGHTS_NAME, WEIGHTS_SHA256)
@@ -112,8 +152,12 @@ class AppearanceMatcher:
     def embed(self, images):
         patches = [cv2.resize(np.asarray(image), (128, 256), interpolation=cv2.INTER_LINEAR) for image in images]
         normalized = [(rgb.astype(np.float32) / 255 - MEAN) / STD for rgb in patches]
-        self.network.setInput(cv2.dnn.blobFromImages(normalized))
-        features = self.network.forward().reshape(len(patches), -1)
+        batches = []
+        for start in range(0, len(normalized), 12):
+            batch = normalized[start:start+12]
+            self.network.setInput(cv2.dnn.blobFromImages(batch))
+            batches.append(self.network.forward().reshape(len(batch), -1))
+        features = np.concatenate(batches)
         return features / np.maximum(np.linalg.norm(features, axis=1, keepdims=True), 1e-8)
 
     def reference(self, image, detector, segmenter):
@@ -122,30 +166,33 @@ class AppearanceMatcher:
         pixels = np.asarray(image)
         patch = pixels.copy() if min(image.size) >= 24 and pixels.std() >= 12 else None
         close_face = bool(face and faces[0][3] - faces[0][1] >= 0.35 * image.height)
-        body = None
-        # A close headshot supplies face information but little clothing.
+        body = colors = None
         if not close_face:
             boxes, probabilities = segmenter.predict(image)
-            masks = probabilities >= 0.50
-            try:
-                if face:
-                    index = select_mask(masks, faces[0], image.size)
-                else:
-                    areas = np.count_nonzero(masks, axis=(1, 2)).astype(float)
-                    if len(masks):
-                        areas /= masks.shape[1] * masks.shape[2]
-                    index = clear_match(areas, 0.30, 0.18)
-            except Skip:
-                index = None
-            if index is not None:
-                box = clipped_box(boxes[index], image.size)
-                width, height = box[2] - box[0], box[3] - box[1]
-                # Exclude small people in the background and shoulder-only crops.
-                if height >= 0.55 * image.height and height >= 1.15 * width and width >= 24:
-                    body = self.embed([image.crop(box)])[0]
+            if len(boxes):
+                masks = probabilities >= 0.50
+                height, width = masks.shape[1:]
+                center = masks[:, height//5:height-height//5, width//4:width-width//4]
+                coverage = 0.65 * masks.mean(axis=(1, 2)) + 0.35 * center.mean(axis=(1, 2))
+                index = clear_match(coverage, 0.30, 0.12)
+                if index is None and face:
+                    try:
+                        index = select_mask(masks, faces[0], image.size)
+                    except Skip:
+                        pass
+                if index is not None:
+                    box = clipped_box(boxes[index], image.size)
+                    left, top, right, bottom = box
+                    # Horizontal poses also provide usable body appearances.
+                    if (bottom-top >= 0.55*image.height and right-left >= 24
+                            and float(masks[index].mean()) >= 0.22):
+                        clean, colors = masked_appearance(image, box, probabilities[index])
+                        body = self.embed([image.crop(box), clean])
+                        if face and face_mask_match(probabilities, faces[0], image.size) != index:
+                            face = ()
         if not face and body is None and patch is None:
             raise UnusableReference("No usable reference person / 找不到可用的參考人物")
-        return AppearanceReference(face, body, patch, close_face)
+        return AppearanceReference(face, body, patch, close_face, colors)
 
     def locate(self, image, detector, references, threshold, predictions):
         boxes, probabilities = predictions
@@ -160,15 +207,17 @@ class AppearanceMatcher:
         if len(matches) == 1:
             return matches.pop(), None, []
 
-        faces = []
         # Close-ups carry stronger face evidence than faces in a body photo.
         face_references = tuple(ref.face for ref in references if ref.close_face)
+        reliable_face = bool(face_references)
         if not face_references:
             face_references = tuple(ref.face for ref in references if ref.face)
         if face_references:
             profile = face_references[0] if len(face_references) == 1 else ReferenceSet(face_references)
             try:
-                faces, face_index = detector.locate(image, profile, threshold, boxes)
+                face_limit = 0.48 if len(face_references) > 1 else 0.43
+                face_threshold = threshold if reliable_face else min(threshold, face_limit)
+                faces, face_index = detector.locate(image, profile, face_threshold, boxes)
                 neighbours = [face for i, face in enumerate(faces) if i != face_index]
                 try:
                     selected = select_mask(probabilities >= 0.50, faces[face_index], image.size, bystanders=neighbours)
@@ -180,25 +229,44 @@ class AppearanceMatcher:
             except Skip:
                 pass
 
-        bodies = [ref.body for ref in references if ref.body is not None]
+        bodies = [ref for ref in references if ref.body is not None]
         if bodies:
             candidates = [clipped_box(box, image.size) for box in boxes]
-            valid = [i for i, (l, t, r, b) in enumerate(candidates) if min(r-l, b-t) >= 8]
+            valid = [i for i, (l, t, r, b) in enumerate(candidates) if min(r-l, b-t) >= 12]
             if valid:
-                features = self.embed([image.crop(candidates[i]) for i in valid])
-                scores = features @ np.stack(bodies).T
-                strongest = scores.max(axis=1)
-                selected = clear_match(strongest, 0.78, 0.07)
-                if selected is None and len(bodies) > 1:
-                    paired = np.partition(scores, -2, axis=1)[:, -2]
-                    selected = clear_match(paired, 0.71, 0.08)
+                selected = self.match_bodies(image, probabilities, candidates, valid, bodies)
                 if selected is not None:
-                    return valid[selected], None, []
+                    if reliable_face and contradicts_face(image, detector, face_references, probabilities, selected):
+                        raise Skip("Body match conflicts with face / 全身外觀比對與臉孔比對結果不符")
+                    return selected, None, None
 
         raise Skip("No confident person match / 找不到可信的人物配對")
 
+    def match_bodies(self, image, probabilities, boxes, valid, references):
+        crops, colors = [], []
+        for i in valid:
+            photo = image.crop(boxes[i])
+            clean, hist = masked_appearance(image, boxes[i], probabilities[i])
+            crops.extend((photo, clean, photo.transpose(Image.Transpose.ROTATE_180)))
+            colors.append(hist)
+        features = self.embed(crops).reshape(len(valid), 3, -1)
+        profiles = np.stack([ref.body for ref in references])
+        plain = features[:, 0] @ profiles[:, 0].T
+        silhouette = features[:, 1] @ profiles[:, 1].T
+        rotated = features[:, 2] @ profiles[:, 0].T
+        learned = np.maximum.reduce((plain, silhouette, rotated - 0.03))
+        chromatic = np.stack(colors) @ np.stack([ref.colors for ref in references]).T
+        fused = 0.55 * learned + 0.45 * chromatic
+        strongest = np.where((chromatic >= 0.80) & (learned >= 0.49), fused, 0).max(axis=1)
+        selected = clear_match(strongest, 0.70, 0.035)
+        if selected is None:
+            selected = clear_match(plain.max(axis=1), 0.83, 0.08)
+        return valid[selected] if selected is not None else None
+
     def frame(self, image, detector, references, threshold, padding, predictions):
         selected, face, neighbours = self.locate(image, detector, references, threshold, predictions)
+        if neighbours is None:
+            return appearance_matte(image, predictions[1], selected, padding)
         return group_matte(
             image, predictions[1], selected, neighbours, padding, detector=detector, face=face
         )
