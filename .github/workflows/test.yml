@@ -15,6 +15,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install .
       - run: solocrop --help
+      - run: python benchmarks/check_readme.py
       - run: python -m unittest discover -s tests -v
       - uses: actions/cache@v4
         with:
