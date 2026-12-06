@@ -1,10 +1,10 @@
 photo,reference,present,reference_count,crop,iou,visible_box_coverage,skip_reason
-knn_examples/test/kit_with_rose.jpg,Kit,1,1,correct,0.957,1.0,
-knn_examples/test/kit_with_rose.jpg,Kit,1,2,correct,0.957,1.0,
+knn_examples/test/kit_with_rose.jpg,Kit,1,1,correct,0.9511,0.9944,
+knn_examples/test/kit_with_rose.jpg,Kit,1,2,correct,0.9511,0.9944,
 knn_examples/test/kit_with_rose.jpg,Obama,0,1,skip,,,No confident person match / 找不到可信的人物配對
 knn_examples/test/kit_with_rose.jpg,Obama,0,2,skip,,,No confident person match / 找不到可信的人物配對
 knn_examples/test/kit_with_rose.jpg,Rose,1,1,skip,,,No confident person match / 找不到可信的人物配對
-knn_examples/test/kit_with_rose.jpg,Rose,1,2,correct,0.8231,0.985,
+knn_examples/test/kit_with_rose.jpg,Rose,1,2,correct,0.8225,0.985,
 knn_examples/test/kit_with_rose.jpg,Alex,0,1,skip,,,No confident person match / 找不到可信的人物配對
 knn_examples/test/kit_with_rose.jpg,Alex,0,2,skip,,,No confident person match / 找不到可信的人物配對
 knn_examples/test/obama_and_biden.jpg,Biden,1,1,correct,0.9064,1.0,

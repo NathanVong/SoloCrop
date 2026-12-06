@@ -160,7 +160,7 @@ solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 
 `--reid` matches faces and uses OSNet for body appearance when face evidence is insufficient. Supply one clear face portrait and one or two photos that show the same person's visible body. Appearance matching compares OSNet features with and without the background, also checking an upside-down view and the colors inside the person mask. It works best within an event when clothing is similar. A crop selected by body appearance has a transparent background.
 
-Run the following from the project root in your active Python environment. When a face matches, the PNG keeps the scene and makes detected bystanders transparent. The first run downloads and verifies about 8 MiB of additional OSNet weights.
+Run the following from the project root in your active Python environment. The PNG uses the person mask to remove detected bystanders. When two close-up portraits are available, a second face model can check rotated views if the first face match fails. SoloCrop downloads and verifies the OSNet weights (about 8 MiB) and loads the SFace weights on demand (about 37 MiB).
 
 ```sh
 python -m pip install ".[cutout]"

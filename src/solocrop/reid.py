@@ -92,6 +92,16 @@ def patch_match(image, patch, probabilities):
     return clear_match(coverage, 0.28, 0.06)
 
 
+def overlapping_proposals(probabilities, index):
+    """Identify high-containment proposals, such as a torso and its whole body."""
+    cores = probabilities >= 0.50
+    areas = np.count_nonzero(cores, axis=(1, 2))
+    shared = np.count_nonzero(cores & cores[index], axis=(1, 2))
+    smaller = np.minimum(areas, areas[index])
+    larger = np.maximum(areas, areas[index])
+    return (smaller > 0) & (shared >= 0.85 * smaller) & (larger <= 3 * smaller)
+
+
 def face_mask_match(probabilities, face, size):
     """Use mask confidence across the centre of an already matched face."""
     height, width = probabilities.shape[1:]
@@ -106,15 +116,31 @@ def face_mask_match(probabilities, face, size):
     return clear_match(scores, 0.65, 0.16)
 
 
+def whole_face_proposal(probabilities, face, size):
+    """Resolve face-centre ambiguity only when the masks are near duplicates."""
+    height, width = probabilities.shape[1:]
+    x = int((face[0] + face[2]) * width / (2 * size[0]))
+    y = int((face[1] + face[3]) * height / (2 * size[1]))
+    if not (0 <= x < width and 0 <= y < height):
+        return None
+    hits = np.flatnonzero(probabilities[:, y, x] >= 0.70)
+    if len(hits) < 2:
+        return None
+    largest = hits[np.argmax(np.count_nonzero(probabilities[hits] >= 0.5, axis=(1, 2)))]
+    return int(largest) if overlapping_proposals(probabilities, largest)[hits].all() else None
+
+
 def contradicts_face(image, detector, references, probabilities, selected):
     faces, features = detector.reference_embeddings(image)
+    # One usable face reference can show an unrepresentative pose.
+    minimum_disagreement = 0.72 if len(references) == 1 else 0.62
     for face, feature in zip(faces, features):
         if min(face[2] - face[0], face[3] - face[1]) < 26:
             continue
         if face_mask_match(probabilities, face, image.size) != selected:
             continue
         distance = min(np.linalg.norm(feature - descriptor) for photo in references for descriptor in photo)
-        if distance >= 0.62:
+        if distance >= minimum_disagreement:
             return True
     return False
 
@@ -131,14 +157,22 @@ def masked_appearance(image, box, probability):
     return clean, colors
 
 
-def appearance_matte(image, probabilities, index, padding):
-    """Isolate the body in photos where no matched face can guide cropping."""
-    subject = probabilities[index]
+def appearance_matte(image, probabilities, index, padding, *, subject=None):
+    """Keep pixels owned by the matched person after checking competing masks."""
+    original = subject is None
+    subject = probabilities[index] if original else subject
     competitor = np.zeros_like(subject)
     for i, candidate in enumerate(probabilities):
         if i != index:
             np.maximum(competitor, candidate, out=competitor)
-    owned = refine_mask(probabilities, index)
+    owned = refine_mask(probabilities, index) if original else subject >= 0.35
+    if original:
+        core = subject >= 0.50
+        pressure = np.count_nonzero(core & (competitor >= 0.55)) / max(1, np.count_nonzero(core))
+        if 0.15 <= pressure <= 0.50:
+            # In partial overlaps, keep only confident subject pixels.
+            # Low-confidence parts of the same proposal can trail onto clothing.
+            owned &= subject >= 0.45
     owned &= (competitor < 0.35) | (subject + 0.12 >= competitor)
     matte = Image.fromarray(owned.astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
     return padded_bounds(matte.getbbox(), image.size, padding), matte
@@ -146,6 +180,8 @@ def appearance_matte(image, probabilities, index, padding):
 
 class AppearanceMatcher:
     def __init__(self, model_dir):
+        self.model_dir = model_dir
+        self.aligned_faces = None
         weights = ensure_model(model_dir, WEIGHTS_BASE, WEIGHTS_NAME, WEIGHTS_SHA256)
         self.network = cv2.dnn.readNetFromONNX(str(weights))
 
@@ -209,6 +245,7 @@ class AppearanceMatcher:
 
         # Close-ups carry stronger face evidence than faces in a body photo.
         face_references = tuple(ref.face for ref in references if ref.close_face)
+        faces = []
         reliable_face = bool(face_references)
         if not face_references:
             face_references = tuple(ref.face for ref in references if ref.face)
@@ -224,10 +261,24 @@ class AppearanceMatcher:
                 except Skip:
                     selected = face_mask_match(probabilities, faces[face_index], image.size)
                     if selected is None:
+                        selected = whole_face_proposal(probabilities, faces[face_index], image.size)
+                    if selected is None:
                         raise
                 return selected, faces[face_index], neighbours
             except Skip:
                 pass
+
+        portraits = [ref.patch for ref in references if ref.close_face and ref.patch is not None]
+        if len(portraits) >= 2:
+            from .sface import AlignedFaces
+
+            if self.aligned_faces is None:
+                self.aligned_faces = AlignedFaces(self.model_dir)
+            recovery = self.aligned_faces.locate(image, portraits, probabilities, face_mask_match)
+            if recovery is not None:
+                index, face = recovery
+                neighbours = [other for other in faces if face_mask_match(probabilities, other, image.size) != index]
+                return index, face, neighbours
 
         bodies = [ref for ref in references if ref.body is not None]
         if bodies:
@@ -236,7 +287,7 @@ class AppearanceMatcher:
             if valid:
                 selected = self.match_bodies(image, probabilities, candidates, valid, bodies)
                 if selected is not None:
-                    if reliable_face and contradicts_face(image, detector, face_references, probabilities, selected):
+                    if face_references and contradicts_face(image, detector, face_references, probabilities, selected):
                         raise Skip("Body match conflicts with face / 全身外觀比對與臉孔比對結果不符")
                     return selected, None, None
 
@@ -263,10 +314,42 @@ class AppearanceMatcher:
             selected = clear_match(plain.max(axis=1), 0.83, 0.08)
         return valid[selected] if selected is not None else None
 
-    def frame(self, image, detector, references, threshold, padding, predictions):
+    def frame(self, image, detector, references, threshold, padding, predictions, *, segmenter=None):
         selected, face, neighbours = self.locate(image, detector, references, threshold, predictions)
+        probabilities = predictions[1]
+        if neighbours is None or face is not None:
+            related = overlapping_proposals(probabilities, selected)
+            if np.count_nonzero(related) > 1:
+                indices = np.flatnonzero(related)
+                areas = np.count_nonzero(probabilities[indices] >= 0.50, axis=(1, 2))
+                largest = indices[np.argmax(areas)]
+                if face is None:
+                    # The larger proposal can link separate upper and lower
+                    # body fragments that have little overlap with each other.
+                    related |= overlapping_proposals(probabilities, largest)
+                others = probabilities[~related]
+                subject = np.max(probabilities[related], axis=0)
+                # Parts that agree only weakly across duplicate proposals are a
+                # common source of spill into the neighbouring subject.
+                subject[subject < 0.45] = 0
+                merged = np.concatenate((subject[None], others))
+                if face is None:
+                    return appearance_matte(image, merged, 0, padding)
+                return group_matte(image, merged, 0, neighbours, padding, detector=detector, face=face)
+        if segmenter is not None and face is not None:
+            refined = segmenter.refine_person(image, probabilities, selected)
+            if refined is not None:
+                try:
+                    frame, matte = appearance_matte(image, probabilities, selected, padding, subject=refined)
+                except Skip:
+                    pass
+                else:
+                    x = int((face[0] + face[2]) / 2)
+                    y = int((face[1] + face[3]) / 2)
+                    if 0 <= x < image.width and 0 <= y < image.height and matte.getpixel((x, y)):
+                        return frame, matte
         if neighbours is None:
-            return appearance_matte(image, predictions[1], selected, padding)
+            return appearance_matte(image, probabilities, selected, padding)
         return group_matte(
-            image, predictions[1], selected, neighbours, padding, detector=detector, face=face
+            image, probabilities, selected, neighbours, padding, detector=detector, face=face
         )

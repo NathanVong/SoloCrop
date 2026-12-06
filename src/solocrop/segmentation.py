@@ -198,3 +198,62 @@ class Segmenter:
     def cutout(self, image, detector, reference, threshold, padding):
         matte = matched_matte(image, detector, reference, threshold, self.predict(image))
         return render_cutout(image, matte, padding)
+
+    def refine_person(self, image, probabilities, index):
+        """Re-evaluate a person's mask from a tighter view of the same image."""
+        original = probabilities[index]
+        core = original >= 0.50
+        area = np.count_nonzero(core)
+        if not area:
+            return None
+        height, width = original.shape
+        bounds = Image.fromarray(core).getbbox()
+        x, y, r, b = bounds
+        # Skip the second pass when one confident subject already fills the photo.
+        if area >= 0.55 * width * height:
+            return None
+        nearby = np.zeros_like(core)
+        for j, prob in enumerate(probabilities):
+            if j != index:
+                nearby |= prob >= 0.55
+        crowded = np.count_nonzero(nearby & core) >= 0.04 * area
+        # Horizontal subjects may be partly missed when the full image is
+        # downsampled. Give their arms and legs room in the second view.
+        horizontal = r - x > 1.25 * (b - y)
+        if not crowded and not horizontal:
+            return None
+        refined = []
+        for margin in (0.15, 0.35):
+            left, top, right, bottom = padded_bounds(bounds, (width, height), margin)
+            patch = (math.floor(left * image.width / width), math.floor(top * image.height / height),
+                     math.ceil(right * image.width / width), math.ceil(bottom * image.height / height))
+            if (right-left) * (bottom-top) >= 0.80 * width * height:
+                continue
+            _, proposals = self.predict(image.crop(patch))
+            candidates = []
+            old = core[top:bottom, left:right]
+            rivals = nearby[top:bottom, left:right]
+            for new in proposals:
+                new = cv2.resize(new, (right-left, bottom-top), interpolation=cv2.INTER_LINEAR)
+                mask = new >= 0.50
+                common = np.count_nonzero(mask & old)
+                if common < 0.50 * area:
+                    continue
+                coverage = common / max(1, np.count_nonzero(mask | old))
+                if coverage < 0.52:
+                    continue
+                contamination = np.count_nonzero(mask & rivals & ~old) / max(1, np.count_nonzero(mask))
+                if contamination > 0.15:
+                    continue
+                candidates.append((coverage - contamination, new))
+            if candidates:
+                full = np.zeros_like(original)
+                full[top:bottom, left:right] = max(candidates, key=lambda entry: entry[0])[1]
+                refined.append(full)
+        if not refined:
+            return None
+        # Agreement between close views preserves boundaries and recovers limbs.
+        close = np.mean(refined, axis=0)
+        if not crowded:
+            return np.maximum.reduce([original, *refined])
+        return 0.30 * original + 0.70 * close

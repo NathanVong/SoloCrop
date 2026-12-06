@@ -58,7 +58,7 @@ def evaluate(folder, model_dir, offset, cutout=False, group_crop=False, reid=Fal
                         predictions = segmenter.predict(image)
                     if reid or group_crop:
                         if matcher:
-                            frame, alpha = matcher.frame(image, detector, ref, 0.52, 0.04, predictions)
+                            frame, alpha = matcher.frame(image, detector, ref, 0.52, 0.04, predictions, segmenter=segmenter)
                         else:
                             frame, alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
                         l, t, r, b = frame

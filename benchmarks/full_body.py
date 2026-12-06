@@ -99,7 +99,7 @@ def evaluate(folder, model_dir, group_crop=False, reid=False, body_references=Fa
                 try:
                     if reid or group_crop:
                         if matcher:
-                            frame_box, alpha = matcher.frame(image, detector, references[key], 0.52, 0.04, predictions)
+                            frame_box, alpha = matcher.frame(image, detector, references[key], 0.52, 0.04, predictions, segmenter=segmenter)
                         else:
                             frame_box, alpha = segmenter.group_frame(image, detector, references[key], 0.52, 0.04, predictions)
                         matte = Image.new("L", image.size)

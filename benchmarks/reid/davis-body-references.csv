@@ -1,13 +1,13 @@
 sequence,frame,reference_sequence,instance,present,result,target_retention,labelled_bystander_fraction,body_iou,skip_reason
 dance-twirl,0,dance-twirl,1,1,pass,0.9958,0.0,0.8522,
 dance-twirl,0,india,3,0,false_output,,,,
-dance-twirl,16,dance-twirl,1,1,pass,0.9444,0.0,0.9585,
+dance-twirl,16,dance-twirl,1,1,pass,0.9887,0.0,0.8221,
 dance-twirl,16,india,3,0,false_output,,,,
-dance-twirl,24,dance-twirl,1,1,partial,0.8671,0.0,0.7142,
+dance-twirl,24,dance-twirl,1,1,pass,0.97,0.0,0.7223,
 dance-twirl,24,india,3,0,skip,,,,No confident person match / 找不到可信的人物配對
-dance-twirl,32,dance-twirl,1,1,partial,0.8467,0.0,0.4755,
+dance-twirl,32,dance-twirl,1,1,pass,0.9194,0.0,0.8266,
 dance-twirl,32,india,3,0,false_output,,,,
-dance-twirl,40,dance-twirl,1,1,pass,0.9277,0.0,0.9568,
+dance-twirl,40,dance-twirl,1,1,pass,0.9748,0.0,0.9056,
 dance-twirl,40,india,3,0,false_output,,,,
 dance-twirl,48,dance-twirl,1,1,pass,0.9916,0.0,0.8725,
 dance-twirl,48,india,3,0,skip,,,,No confident person match / 找不到可信的人物配對
@@ -43,21 +43,21 @@ lab-coat,0,lab-coat,3,1,pass,0.9928,0.0039,0.8344,
 lab-coat,0,lab-coat,4,1,pass,0.9433,0.0056,0.807,
 lab-coat,0,lab-coat,5,1,pass,0.9987,0.0613,0.8515,
 lab-coat,0,dance-twirl,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-lab-coat,8,lab-coat,3,1,pass,0.9873,0.0144,0.871,
-lab-coat,8,lab-coat,4,1,pass,0.9077,0.0105,0.8808,
+lab-coat,8,lab-coat,3,1,pass,0.996,0.0153,0.9414,
+lab-coat,8,lab-coat,4,1,pass,0.9289,0.0148,0.8922,
 lab-coat,8,lab-coat,5,1,pass,0.9999,0.0726,0.8084,
 lab-coat,8,dance-twirl,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-lab-coat,16,lab-coat,3,1,partial,0.9946,0.134,0.7453,
-lab-coat,16,lab-coat,4,1,partial,0.8978,0.0065,0.921,
-lab-coat,16,lab-coat,5,1,pass,0.9982,0.0907,0.9693,
+lab-coat,16,lab-coat,3,1,pass,0.9962,0.0934,0.8881,
+lab-coat,16,lab-coat,4,1,pass,0.9287,0.0154,0.95,
+lab-coat,16,lab-coat,5,1,pass,0.999,0.0928,0.755,
 lab-coat,16,dance-twirl,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-lab-coat,24,lab-coat,3,1,partial,0.9999,0.1192,0.8571,
-lab-coat,24,lab-coat,4,1,partial,0.8981,0.0041,0.9226,
-lab-coat,24,lab-coat,5,1,pass,0.993,0.0939,0.8563,
+lab-coat,24,lab-coat,3,1,pass,0.9909,0.035,0.9625,
+lab-coat,24,lab-coat,4,1,pass,0.9275,0.0047,0.9201,
+lab-coat,24,lab-coat,5,1,partial,0.9582,0.1091,0.9395,
 lab-coat,24,dance-twirl,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-lab-coat,32,lab-coat,3,1,pass,0.9936,0.0677,0.7746,
+lab-coat,32,lab-coat,3,1,pass,0.9839,0.0427,0.8253,
 lab-coat,32,lab-coat,4,1,skip,,,,No confident person match / 找不到可信的人物配對
-lab-coat,32,lab-coat,5,1,pass,0.94,0.0753,0.9124,
+lab-coat,32,lab-coat,5,1,partial,0.9706,0.1022,0.8743,
 lab-coat,32,dance-twirl,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 lab-coat,40,lab-coat,3,1,pass,0.9889,0.0158,0.9381,
 lab-coat,40,lab-coat,4,1,pass,0.9711,0.0193,0.9443,

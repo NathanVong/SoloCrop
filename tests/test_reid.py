@@ -7,7 +7,7 @@ from PIL import Image
 
 from solocrop.reid import (
     appearance_matte, clear_match, contradicts_face, face_mask_match,
-    find_patch, masked_appearance, patch_match,
+    find_patch, masked_appearance, overlapping_proposals, patch_match, whole_face_proposal,
 )
 
 
@@ -74,3 +74,17 @@ class AppearanceTests(unittest.TestCase):
         masks[0, :50, :50] = 0.95
         self.assertTrue(contradicts_face(photo, detector, references, masks, 0))
         self.assertFalse(contradicts_face(photo, detector, references, masks, 1))
+
+    def test_full_mask_wins_over_a_duplicate_torso(self):
+        masks = np.zeros((3, 20, 24), dtype=np.float32)
+        masks[0, 3:12, 5:12] = 0.95
+        masks[1, 3:18, 5:13] = 0.95
+        masks[2, 5:17, 17:23] = 0.95
+        np.testing.assert_array_equal(overlapping_proposals(masks, 0), [True, True, False])
+        self.assertEqual(whole_face_proposal(masks, (6, 4, 11, 9), (24, 20)), 1)
+
+    def test_a_shared_face_does_not_merge_different_bodies(self):
+        masks = np.zeros((2, 20, 24), dtype=np.float32)
+        masks[0, 3:17, 2:11] = 0.95
+        masks[1, 3:17, 8:18] = 0.95
+        self.assertIsNone(whole_face_proposal(masks, (8, 3, 10, 9), (24, 20)))

@@ -69,7 +69,7 @@ def evaluate(checkout, model_dir, manifest, cutout=False, with_bystanders=False,
                             return matte.getpixel((int(point[0] * image.width), int(point[1] * image.height)))
                     elif reid or group_crop:
                         if matcher:
-                            frame, alpha = matcher.frame(image, detector, ref, 0.52, 0.04, predictions)
+                            frame, alpha = matcher.frame(image, detector, ref, 0.52, 0.04, predictions, segmenter=segmenter)
                         else:
                             frame, alpha = segmenter.group_frame(image, detector, ref, 0.52, 0.04, predictions)
                         crop = np.array(frame) / scale

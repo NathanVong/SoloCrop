@@ -96,7 +96,8 @@ def run(args):
 
                 if matcher:
                     frame, alpha = matcher.frame(
-                        photo, detector, descriptors, args.threshold, args.padding, segmenter.predict(photo)
+                        photo, detector, descriptors, args.threshold, args.padding, segmenter.predict(photo),
+                        segmenter=segmenter,
                     )
                 else:
                     frame, alpha = segmenter.group_frame(photo, detector, reference, args.threshold, args.padding)
