@@ -36,13 +36,15 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.solocrop/models
-          key: release-models-${{ runner.os }}-${{ hashFiles('src/solocrop/models.py', 'src/solocrop/segmentation.py') }}
+          key: release-models-${{ runner.os }}-${{ hashFiles('src/solocrop/models.py', 'src/solocrop/segmentation.py', 'src/solocrop/reid.py') }}
       - name: Build and test the release package
         run: |
           python -m pip install build
           python -m build
           python -m pip install dist/*.whl
           solocrop --help
+          python benchmarks/check_readme.py
+          python benchmarks/check_reid.py benchmarks/reid
           python -m unittest discover -s tests -v
           python tests/gallery_smoke.py
       - name: Test transparent cutouts
@@ -53,6 +55,7 @@ jobs:
           done
           python tests/gallery_smoke.py --cutout
           python tests/gallery_smoke.py --group-crop
+          python tests/gallery_smoke.py --reid
       - uses: actions/upload-artifact@v4
         with:
           name: python-distributions
