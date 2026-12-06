@@ -9,6 +9,7 @@ from .models import prepare
 from .vision import Detector, ReferenceSet, Skip, UnusableReference
 
 FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+DEMO = Path(__file__).resolve().parent / "data" / "demo"
 
 
 def read_image(path):
@@ -128,9 +129,11 @@ def main(argv=None):
             except UnicodeEncodeError:
                 stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Crop a folder of photos around a reference person. / 依照參考人物裁切整個資料夾的相片。")
-    parser.add_argument("folder", type=Path, help="Photo folder / 相片資料夾")
-    parser.add_argument("--reference", "-r", required=True, action="append", type=Path,
+    parser.add_argument("folder", nargs="?", type=Path, help="Photo folder / 相片資料夾")
+    parser.add_argument("--reference", "-r", action="append", type=Path,
                         help="Reference photo or folder for one person (repeatable) / 同一人的參考照或資料夾（可重複指定）")
+    parser.add_argument("--demo", action="store_true",
+                        help="Crop the bundled group photo (default output: ./solocrop-demo) / 裁切內附合照（預設輸出至 ./solocrop-demo）")
     parser.add_argument("--output", "-o", type=Path, help="Output directory (default: solocrop-output inside the photo folder) / 輸出資料夾（預設為輸入目錄下的 solocrop-output）")
     parser.add_argument("--padding", type=float, default=0.04, help="Margin per side (default: 0.04) / 每邊留白比例（預設 0.04）")
     parser.add_argument("--threshold", type=float, default=0.52, help="Maximum face distance; smaller is stricter (default: 0.52) / 臉孔比對距離上限，越小越嚴格（預設 0.52）")
@@ -144,6 +147,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 0 <= args.padding <= 1 or not 0 < args.threshold <= 1:
         parser.error("Padding must be 0 to 1 and threshold must be above 0 and at most 1 / padding 須介於 0 和 1，threshold 須大於 0 且不超過 1")
+    if args.demo:
+        if args.folder is not None or args.reference is not None:
+            parser.error("Use --demo by itself or specify your own folder and references / 請使用 --demo，或指定自己的相簿與參考照")
+        args.folder = DEMO / "album"
+        args.reference = [DEMO / "left.png"]
+        args.output = args.output or Path("solocrop-demo")
+    elif args.folder is None or args.reference is None:
+        parser.error("Provide a folder and at least one --reference, or use --demo / 請提供相簿和至少一張參考照，或使用 --demo")
     try:
         return run(args)
     except (OSError, EOFError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:

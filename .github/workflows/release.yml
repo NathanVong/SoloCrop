@@ -39,7 +39,7 @@ jobs:
           key: release-models-${{ runner.os }}-${{ hashFiles('src/solocrop/models.py', 'src/solocrop/segmentation.py', 'src/solocrop/reid.py') }}
       - name: Build and test the release package
         run: |
-          python -m pip install build
+          python -m pip install build uv
           python -m build
           python -m pip install dist/*.whl
           solocrop --help
@@ -47,15 +47,18 @@ jobs:
           python benchmarks/check_reid.py benchmarks/reid
           python -m unittest discover -s tests -v
           python tests/gallery_smoke.py
-      - name: Test transparent cutouts
+          python tests/gallery_smoke.py --demo
+      - name: Test the CPU setup and enhanced crop modes
         run: |
-          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           for wheel in dist/*.whl; do
-            python -m pip install "${wheel}[cutout]"
+            uvx --python 3.12 --torch-backend cpu --from "${wheel}[cutout]" solocrop --demo --reid -o demo-reid
+            uv pip install --system --torch-backend cpu "${wheel}[cutout]"
           done
+          test -s demo-reid/group.jpg.png
           python tests/gallery_smoke.py --cutout
           python tests/gallery_smoke.py --group-crop
           python tests/gallery_smoke.py --reid
+          python tests/gallery_smoke.py --demo --reid
       - uses: actions/upload-artifact@v4
         with:
           name: python-distributions

@@ -6,36 +6,15 @@ Start with the included six-person photo. Then use the same commands with your o
 
 ## Set up your terminal
 
-1. Open Terminal on macOS or Linux, or PowerShell on Windows. Download the project with Git and move into its folder.
+1. Install uv. Then open Terminal on macOS or Linux, or PowerShell on Windows, and go to the folder where you want to save your crops. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+2. Install SoloCrop for the examples below. uv sets up the Python environment and the `solocrop` command.
 
    ```sh
-   git clone https://github.com/NathanVong/SoloCrop.git
-   cd SoloCrop
+   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl"
    ```
 
-   If you already downloaded the project, open your terminal in that folder instead. The commands below use paths relative to this folder.
-
-2. With 64-bit Python 3.12 installed, create a virtual environment and install SoloCrop.
-
-   **macOS / Linux**
-
-   ```sh
-   python3.12 -m venv .venv
-   . .venv/bin/activate
-   python -m pip install .
-   ```
-
-   **Windows PowerShell**
-
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install .
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-   If PowerShell blocks the activation script, replace the leading `solocrop` in each command below with `.\.venv\Scripts\solocrop.exe`.
-
-3. Check that the installed command displays its help. If you open a new terminal later, return to the project folder and activate the environment again.
+3. Check that the command displays its help. If your terminal cannot find `solocrop`, run `uv tool update-shell`, reopen the terminal and try again.
 
    ```sh
    solocrop --help
@@ -43,10 +22,10 @@ Start with the included six-person photo. Then use the same commands with your o
 
 ## Example 1 · Crop the included photo
 
-1. Use the included album folder as the first argument. It contains one file, `group.jpg`. Use `-r` to select the reference photo of the seated person and `-o` to name the output folder.
+1. Use `--demo` to crop the included six-person photo around the seated person. Use `-o` to name the output folder.
 
    ```sh
-   solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-seated
+   solocrop --demo -o picks-seated
    ```
 
    The first crop run downloads about 49 MiB of models and checks their file hashes. Later runs can use the cached models offline.
@@ -57,24 +36,24 @@ Start with the included six-person photo. Then use the same commands with your o
    Saved 1, skipped 0, errors 0 / 已輸出 1 張，略過 0 張，錯誤 0 張
    ```
 
-3. From the project folder, open `picks-seated/group.jpg` and compare it with the original. SoloCrop keeps the original photo and writes the crop under the same filename in the output folder. [Original](gallery/six/album/group.jpg) · [Expected crop](gallery/six/left/group.jpg)
+3. Open `picks-seated/group.jpg` and compare it with the original. SoloCrop keeps the original photo and writes the crop under the same filename in the output folder. [Original](gallery/six/album/group.jpg) · [Expected crop](gallery/six/left/group.jpg)
 
 ## Example 2 · Pick a different person
 
-1. Keep the same album. Replace the reference with `standing.png` and use a new output folder so you can keep both crops.
+1. Download `group.jpg` into a folder called `gallery-album` and save `standing.png` next to that folder. Use `-r` for the standing person's reference and `-o` for a new output folder. [Download group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/album/group.jpg) · [Download standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/standing.png)
 
    ```sh
-   solocrop docs/gallery/six/album -r docs/gallery/six/standing.png -o picks-standing
+   solocrop gallery-album -r standing.png -o picks-standing
    ```
 
-2. Open `picks-standing/group.jpg` and compare it with `picks-seated/group.jpg`. SoloCrop uses one reference per command, so run once per person to create separate sets of crops. [Expected standing crop](gallery/six/standing/group.jpg)
+2. Open `picks-standing/group.jpg` and compare it with `picks-seated/group.jpg`. Run once per person to create separate sets of crops. [Expected standing crop](gallery/six/standing/group.jpg)
 
 ## Example 3 · Process your own album
 
-1. For this example, create an album folder called `My Photos` inside the project folder and copy in a few JPEG, PNG, or static WebP photos. Put a separate portrait called `reference.jpg` in the project folder. Choose a clear portrait with one visible face.
+1. Create a folder called `My Photos` and copy in a few JPEG, PNG, or static WebP photos. Put a separate portrait called `reference.jpg` next to `My Photos`. Choose a clear portrait with one visible face.
 
    ```text
-   SoloCrop/
+   Current folder/
    ├── My Photos/
    │   ├── trip-01.jpg
    │   └── trip-02.png
@@ -97,10 +76,10 @@ Start with the included six-person photo. Then use the same commands with your o
 
 ## Example 4 · Try a tighter crop and stricter match
 
-1. Run the bundled standing-person example again with no extra padding and a lower face distance threshold.
+1. Run the standing-person example again with no extra padding and a lower face distance threshold.
 
    ```sh
-   solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --padding 0 --threshold 0.45 -o picks-strict
+   solocrop gallery-album -r standing.png --padding 0 --threshold 0.45 -o picks-strict
    ```
 
 2. Compare `picks-strict/group.jpg` with `picks-standing/group.jpg`. The default padding is `0.04`, which requests a 4% margin per side where space allows. A padding of `0` removes that extra margin. The default face threshold is `0.52`. Lowering it to `0.45` requires a closer match and can skip more photos.
@@ -148,11 +127,10 @@ Run `solocrop --help` for the full list of arguments. [CLI options](../README.md
 ## Keep the scene in a group photo
 
 1. Put two or more solo portraits of the same person in `reference-photos/` and the group photos in `album/`.
-2. Run the following commands from the project root in your active virtual environment.
+2. Install the CPU dependencies from example 6 and run the command below.
 3. Open the PNGs in `picks/`. Transparent areas show where bystanders were removed. The background stays visible. If a reference set contains a portrait with zero or multiple detected faces, the CLI lists it and continues with the usable portraits. It stops if none are usable.
 
 ```sh
-python -m pip install ".[cutout]"
 solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 ```
 
@@ -160,9 +138,8 @@ solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 
 `--reid` matches faces and uses OSNet for body appearance when face evidence is insufficient. Supply one clear face portrait and one or two photos that show the same person's visible body. Appearance matching compares OSNet features with and without the background, also checking an upside-down view and the colors inside the person mask. It works best within an event when clothing is similar. A crop selected by body appearance has a transparent background.
 
-Run the following from the project root in your active Python environment. The PNG uses the person mask to remove detected bystanders. When two close-up portraits are available, a second face model can check rotated views if the first face match fails. SoloCrop downloads and verifies the OSNet weights (about 8 MiB) and loads the SFace weights on demand (about 37 MiB).
+With the CPU dependencies from example 6 installed, run the following command. The PNG uses the person mask to remove detected bystanders. When two close-up portraits are available, a second face model can check rotated views if the first face match fails. SoloCrop downloads and verifies the OSNet weights (about 8 MiB) and loads the SFace weights on demand (about 37 MiB).
 
 ```sh
-python -m pip install ".[cutout]"
 solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 ```

@@ -18,20 +18,25 @@ def pixels(path):
         return np.asarray(image.convert("RGB"))
 
 
-def check(model_dir, mode=None):
+def check(model_dir, mode=None, demo=False):
     source = pixels(GALLERY / "album/group.jpg")
     with tempfile.TemporaryDirectory() as work:
-        for name, target in (("left", 1), ("standing", 3)):
-            output = Path(work) / name
-            command = ["solocrop", str(GALLERY / "album"), "-r", str(GALLERY / f"{name}.png"),
-                       "-o", str(output), "--model-dir", str(model_dir)]
-            if mode == "group-crop":
+        targets = (("left", 1),) if demo else (("left", 1), ("standing", 3))
+        for name, target in targets:
+            command = ["solocrop", "--model-dir", str(model_dir.resolve())]
+            if demo:
+                output = Path(work) / "solocrop-demo"
+                command.append("--demo")
+            else:
+                output = Path(work) / name
+                command.extend([str(GALLERY / "album"), "-r", str(GALLERY / f"{name}.png"), "-o", str(output)])
+            if mode == "group-crop" and not demo:
                 empty_reference = Path(work) / "empty.png"
                 Image.new("RGB", (64, 64)).save(empty_reference)
                 command.extend(["-r", str(empty_reference)])
             if mode:
                 command.append(f"--{mode}")
-            subprocess.run(command, check=True)
+            subprocess.run(command, cwd=work, check=True)
             if mode:
                 with Image.open(output / "group.jpg.png") as photo:
                     rgba = np.asarray(photo.convert("RGBA"))
@@ -55,8 +60,9 @@ def check(model_dir, mode=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=Path.home()/".solocrop/models")
+    parser.add_argument("--demo", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     for mode in ("cutout", "group-crop", "reid"):
         modes.add_argument(f"--{mode}", dest="mode", action="store_const", const=mode)
     args = parser.parse_args()
-    check(args.model_dir, args.mode)
+    check(args.model_dir, args.mode, args.demo)

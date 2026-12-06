@@ -22,35 +22,23 @@
 
 ## 快速開始
 
-用專案內附的六人合照試跑。先安裝 Git 和 uv，再於終端機逐行執行以下指令。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
+安裝最新版 uv 後，把以下指令貼到終端機或 PowerShell。uv 會準備 Python，並從 Release 安裝包執行示例。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
-git clone --depth 1 https://github.com/NathanVong/SoloCrop.git
-cd SoloCrop
-uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-left
+uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl" solocrop --demo
 ```
 
-開啟 `picks-left/group.jpg` 查看裁圖。使用自己的相片時，將第一個路徑換成相簿目錄，再把 `-r` 後的路徑換成只有一張清楚臉孔的參考照。
+在目前的資料夾開啟 `solocrop-demo/group.jpg`，即可看到從六人合照裁出的坐姿人物。SoloCrop 會列出正在下載的模型並核對校驗碼。示例首次執行會下載約 49 MiB 的模型。
 
-- **輸入** · 讀取相簿第一層的 JPEG、PNG 和靜態 WebP，並按 EXIF 資料校正方向。
-- **輸出** · 將成功裁切的照片儲存到 `picks-left/`，保留原圖和既有輸出。
-- **首次執行** · 下載約 49 MiB 的模型並核對校驗碼。之後可離線使用。
+### 裁切自己的相簿
 
-想先用內附照片練習，或學習如何處理自己的相簿？請看逐步教學。[指令教學](docs/usage.zh-Hant.md)
-
-### 用多張參考照
-
-準備同一人的兩至幾張清楚照片，可以包含正面和不同角度。每張參考照應只顯示一個可辨識的臉孔。
+將待處理相片放進 `album/`，把同一人的兩張清晰人像放進 `reference-photos/`。如有同一場活動的全身照，也可一併加入。以下指令使用實測中的臉孔和全身外觀比對模式，並自動安裝所需的 CPU 套件。
 
 ```sh
-uvx --python 3.12 --from . solocrop "./album" -r "./front.jpg" -r "./angle.jpg" -o "./picks"
+uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 ```
 
-也可以把參考照放進同一個資料夾，一次指定。
-
-```sh
-uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./picks"
-```
+SoloCrop 讀取 `album/` 第一層的 JPEG、PNG 和靜態 WebP，將比對成功的結果存為 PNG 到 `picks/`，並保留原圖和既有輸出。首次執行會下載 CPU 套件及額外模型。`[cutout]` 模式使用的套件支援 Linux x64／ARM64、Windows x64 及 Apple 晶片的 macOS。Intel Mac 可使用示例中的基本臉孔裁切模式。[指令教學](docs/usage.zh-Hant.md)
 
 ## 透明去背
 
@@ -58,18 +46,17 @@ uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./pick
 
 ![只保留六人合照中站著的目標人物，背景透明](docs/gallery/six/cutout/standing.png)
 
-在已啟用的 Python 3.12 環境中，從專案根目錄安裝選用套件。Linux 和 Windows 可先使用 PyTorch 的 CPU 套件來源。macOS 可從第二個安裝區塊開始。
+要在日後直接使用較短的 `solocrop` 指令，請安裝工具及 CPU 套件。如果終端機找不到 `solocrop`，執行 `uv tool update-shell` 後重新開啟終端機。[安裝步驟](docs/usage.zh-Hant.md#準備終端機)
 
 ```sh
-python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]"
 ```
 
 ```sh
-python -m pip install ".[cutout]"
-solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cutouts
+solocrop --demo --cutout -o demo-cutout
 ```
 
-結果是 `cutouts/group.jpg.png`。初次去背會額外下載約 177 MiB 的 Mask R-CNN 模型，下載後可離線使用。要從自己的相簿裁出同一個人，把該人物的兩張或以上清晰人像放進 `reference-photos/`，再執行下方指令。
+坐姿人物的去背輸出會儲存在 `demo-cutout/group.jpg.png`。初次去背會額外下載約 177 MiB 的 Mask R-CNN 模型，下載後可離線使用。要從自己的相簿裁出同一個人，把該人物的兩張或以上清晰人像放進 `reference-photos/`，再執行下方指令。
 
 ```sh
 solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
@@ -99,9 +86,10 @@ solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 
 | 參數 | 預設 | 用途 |
 | --- | --- | --- |
-| `folder` | 必填 | 相簿目錄 |
-| `-r, --reference` | 必填 | 目標人物的參考照或資料夾，可重複指定 |
-| `-o, --output` | `<folder>/solocrop-output` | 輸出目錄 |
+| `folder` | 處理自己的相片時必填 | 相簿目錄 |
+| `-r, --reference` | 處理自己的相片時必填 | 目標人物的參考照或資料夾，可重複指定 |
+| `--demo` | 關閉 | 裁切工具內附的六人合照 |
+| `-o, --output` | `<folder>/solocrop-output` 或 `./solocrop-demo` | 輸出目錄 |
 | `--padding` | `0.04` | 每邊要求預留的比例 |
 | `--threshold` | `0.52` | 臉部距離上限。數值越小越嚴格。 |
 | `--reid` | 關閉 | 以臉孔與全身外觀辨認人物，輸出 PNG |

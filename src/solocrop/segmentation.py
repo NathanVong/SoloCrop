@@ -160,8 +160,8 @@ class Segmenter:
             from torchvision.transforms.functional import pil_to_tensor
         except ImportError as err:
             raise RuntimeError(
-                "Group crops and cutouts need the optional dependencies. Install solocrop-cli[cutout]. "
-                "/ 合照裁切和透明去背需要額外套件，請安裝 solocrop-cli[cutout]。"
+                "This mode needs the cutout extra / 此模式需要安裝 cutout 選用套件。\n"
+                "Setup / 安裝指南 https://github.com/NathanVong/SoloCrop#transparent-cutouts"
             ) from err
 
         self.torch = torch

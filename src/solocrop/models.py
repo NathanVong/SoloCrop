@@ -4,6 +4,7 @@ from contextlib import nullcontext
 import hashlib
 import os
 from pathlib import Path
+import sys
 import tempfile
 from urllib.request import urlopen
 
@@ -33,6 +34,7 @@ def ensure_model(directory: Path, base: str, name: str, expected: str) -> Path:
     with tempfile.NamedTemporaryFile(dir=directory, delete=False) as out:
         temp = Path(out.name)
     try:
+        print(f"Downloading model / 正在下載模型 {name}", file=sys.stderr, flush=True)
         digest = hashlib.sha256()
         with urlopen(base + name, timeout=60) as response, temp.open("wb") as out:
             reader = bz2.BZ2File(response) if name.endswith(".bz2") else nullcontext(response)

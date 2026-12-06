@@ -22,3 +22,10 @@ jobs:
           path: ~/.solocrop/models
           key: solocrop-models-${{ runner.os }}-${{ hashFiles('src/solocrop/models.py') }}
       - run: python tests/gallery_smoke.py
+      - run: python tests/gallery_smoke.py --demo
+      - name: Try the CPU setup on Windows
+        if: matrix.os == 'windows-latest'
+        run: |
+          python -m pip install uv
+          uvx --python 3.12 --torch-backend cpu --from ".[cutout]" solocrop --demo --reid -o demo-reid
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path demo-reid/group.jpg.png)) { exit 1 }

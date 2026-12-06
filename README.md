@@ -22,35 +22,23 @@ The reference portraits are details from the original. Rectangular crops can inc
 
 ## Quick start
 
-Try the included six-person photo first. With Git and uv installed, run these commands in your terminal. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+Install the latest uv, then paste this command into Terminal or PowerShell. uv sets up Python and runs the demo from the release wheel. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
-git clone --depth 1 https://github.com/NathanVong/SoloCrop.git
-cd SoloCrop
-uvx --python 3.12 --from . solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-left
+uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl" solocrop --demo
 ```
 
-Open `picks-left/group.jpg` to see the crop. To use your own photos, replace the first path with your album folder and the path after `-r` with a clear, single-face reference photo.
+Open `solocrop-demo/group.jpg` in your current folder to see the seated person's crop from the six-person photo. SoloCrop reports each model download and checks its checksum. The demo downloads about 49 MiB of models the first time.
 
-- **Input** · Reads JPEG, PNG, and static WebP files at the top level of the album and applies EXIF orientation.
-- **Output** · Saves successful crops to `picks-left/` and preserves source photos and existing outputs.
-- **First run** · Downloads about 49 MiB of models and verifies their checksums. Later runs can work offline.
+### Crop your own album
 
-Follow the step-by-step guide to install SoloCrop, crop the included photo, or run it on your own album. [Command guide](docs/usage.md)
-
-### Use multiple reference photos
-
-Choose a few clear photos of the same person, ideally showing different angles. Each reference should contain one detectable face.
+Put the photos to process in `album/` and two clear portraits of the same person in `reference-photos/`. Add full-body photos from the same event if available. This command uses the face and body matching mode from the benchmarks and installs its CPU dependencies automatically.
 
 ```sh
-uvx --python 3.12 --from . solocrop "./album" -r "./front.jpg" -r "./angle.jpg" -o "./picks"
+uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 ```
 
-You can also put the reference photos in one folder and pass its path.
-
-```sh
-uvx --python 3.12 --from . solocrop "./album" -r "./reference-photos" -o "./picks"
-```
+SoloCrop scans JPEG, PNG, and static WebP files at the top level of `album/`. It writes matched PNGs to `picks/`, preserving source photos and existing outputs. The first run downloads the CPU dependencies and additional models. The `[cutout]` modes use wheels available for Linux x64/ARM64, Windows x64 and Apple silicon macOS. On Intel Macs, use the basic face-crop mode from the demo. [Command guide](docs/usage.md)
 
 ## Transparent cutouts
 
@@ -58,18 +46,17 @@ Add `--cutout` to match the target face, remove the background with Mask R-CNN, 
 
 ![Standing subject from the six-person photo on a transparent background](docs/gallery/six/cutout/standing.png)
 
-In an active Python 3.12 environment, install the optional dependencies from the repository root. On Linux and Windows, install PyTorch's CPU wheels first. On macOS, start with the second block.
+To use the shorter `solocrop` command for repeat runs, install the tool with its CPU dependencies. If your terminal cannot find `solocrop`, run `uv tool update-shell` and reopen the terminal. [Installation steps](docs/usage.md#set-up-your-terminal)
 
 ```sh
-python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]"
 ```
 
 ```sh
-python -m pip install ".[cutout]"
-solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --cutout -o cutouts
+solocrop --demo --cutout -o demo-cutout
 ```
 
-The result is `cutouts/group.jpg.png`. The first cutout downloads about 177 MiB of additional Mask R-CNN weights, which can be reused offline. To cut out the same person across your own album, put two or more clear portraits of that person in `reference-photos/` and run the following command.
+This saves the seated person's cutout to `demo-cutout/group.jpg.png`. The first cutout downloads about 177 MiB of additional Mask R-CNN weights, which can be reused offline. To cut out the same person across your own album, put two or more clear portraits of that person in `reference-photos/` and run the following command.
 
 ```sh
 solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
@@ -99,9 +86,10 @@ solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 
 | Argument | Default | Purpose |
 | --- | --- | --- |
-| `folder` | Required | Album directory |
-| `-r, --reference` | Required | One photo or a folder of photos of the target. May be repeated. |
-| `-o, --output` | `<folder>/solocrop-output` | Output directory |
+| `folder` | Required for your own photos | Album directory |
+| `-r, --reference` | Required for your own photos | One photo or a folder of photos of the target. May be repeated. |
+| `--demo` | Off | Crop the six-person photo bundled with the tool |
+| `-o, --output` | `<folder>/solocrop-output` or `./solocrop-demo` | Output directory |
 | `--padding` | `0.04` | Requested margin on each side |
 | `--threshold` | `0.52` | Maximum face distance. Lower values are stricter. |
 | `--reid` | Off | Match faces and body appearance, then save a PNG |

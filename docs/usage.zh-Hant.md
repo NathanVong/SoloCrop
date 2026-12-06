@@ -6,36 +6,15 @@
 
 ## 準備終端機
 
-1. 在 macOS 或 Linux 開啟終端機，在 Windows 開啟 PowerShell。用 Git 下載專案並進入專案目錄。
+1. 安裝 uv。在 macOS 或 Linux 開啟終端機，在 Windows 開啟 PowerShell，然後前往想存放裁圖的資料夾。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+2. 安裝 SoloCrop 以執行以下例子。uv 會準備 Python 環境和 `solocrop` 指令。
 
    ```sh
-   git clone https://github.com/NathanVong/SoloCrop.git
-   cd SoloCrop
+   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl"
    ```
 
-   如果已下載專案，直接從該資料夾開啟終端機即可。下方指令的路徑都以這個資料夾為起點。
-
-2. 安裝 64 位元 Python 3.12 後，建立虛擬環境並安裝 SoloCrop。
-
-   **macOS / Linux**
-
-   ```sh
-   python3.12 -m venv .venv
-   . .venv/bin/activate
-   python -m pip install .
-   ```
-
-   **Windows PowerShell**
-
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install .
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-   若 PowerShell 阻擋啟用指令碼，把以下每個指令開頭的 `solocrop` 換成 `.\.venv\Scripts\solocrop.exe`。
-
-3. 確認已安裝的指令能顯示說明。若之後開了新的終端機，請回到專案目錄並重新啟用虛擬環境。
+3. 確認指令能顯示說明。如果終端機找不到 `solocrop`，執行 `uv tool update-shell`，重新開啟終端機再試一次。
 
    ```sh
    solocrop --help
@@ -43,10 +22,10 @@
 
 ## 例子一 · 裁切內附相片
 
-1. 第一個參數是內附的相簿資料夾，裡面只有 `group.jpg`。用 `-r` 指定坐著的人作為參考，用 `-o` 指定輸出資料夾。
+1. 用 `--demo` 裁出內附六人合照中的坐姿人物，以 `-o` 指定輸出資料夾。
 
    ```sh
-   solocrop docs/gallery/six/album -r docs/gallery/six/left.png -o picks-seated
+   solocrop --demo -o picks-seated
    ```
 
    第一次裁切會下載約 49 MiB 的模型並核對檔案校驗碼。之後可用已快取的模型離線執行。
@@ -57,24 +36,24 @@
    Saved 1, skipped 0, errors 0 / 已輸出 1 張，略過 0 張，錯誤 0 張
    ```
 
-3. 從專案目錄開啟 `picks-seated/group.jpg`，跟原圖比較。SoloCrop 會保留原圖，並以相同檔名將裁圖寫入輸出資料夾。[原圖](gallery/six/album/group.jpg) · [預期裁圖](gallery/six/left/group.jpg)
+3. 開啟 `picks-seated/group.jpg`，跟原圖比較。SoloCrop 會保留原圖，並以相同檔名將裁圖寫入輸出資料夾。[原圖](gallery/six/album/group.jpg) · [預期裁圖](gallery/six/left/group.jpg)
 
 ## 例子二 · 改選另一位人物
 
-1. 沿用同一個相簿，將參考照換成 `standing.png`。指定新的輸出資料夾，就能同時保留兩張裁圖。
+1. 將 `group.jpg` 下載至名為 `gallery-album` 的資料夾，並將 `standing.png` 存在該資料夾旁。用 `-r` 指定站姿人物的參考照，再用 `-o` 指定新的輸出資料夾。[下載 group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/album/group.jpg) · [下載 standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/standing.png)
 
    ```sh
-   solocrop docs/gallery/six/album -r docs/gallery/six/standing.png -o picks-standing
+   solocrop gallery-album -r standing.png -o picks-standing
    ```
 
-2. 開啟 `picks-standing/group.jpg`，並與 `picks-seated/group.jpg` 比較。SoloCrop 每次執行使用一張參考照，所以每位人物各跑一次，即可分別輸出。[站著的人物預期裁圖](gallery/six/standing/group.jpg)
+2. 開啟 `picks-standing/group.jpg`，並與 `picks-seated/group.jpg` 比較。每位人物各跑一次，即可分別輸出。[站著的人物預期裁圖](gallery/six/standing/group.jpg)
 
 ## 例子三 · 處理自己的相簿
 
-1. 在專案目錄建立名為 `My Photos` 的相簿資料夾，放入幾張 JPEG、PNG 或靜態 WebP 照片。另將一張名為 `reference.jpg` 的參考照放在專案目錄，選一張只有一個清楚臉孔的照片。
+1. 建立名為 `My Photos` 的資料夾，放入幾張 JPEG、PNG 或靜態 WebP 相片。另將一張名為 `reference.jpg` 的參考照放在 `My Photos` 旁，選一張只有一個清楚臉孔的相片。
 
    ```text
-   SoloCrop/
+   目前資料夾/
    ├── My Photos/
    │   ├── trip-01.jpg
    │   └── trip-02.png
@@ -97,10 +76,10 @@
 
 ## 例子四 · 試試更緊的裁切與更嚴格的比對
 
-1. 再跑一次內附的站姿示例，去掉額外留白並降低臉孔距離門檻。
+1. 再跑一次站姿人物示例，去掉額外留白並降低臉孔距離門檻。
 
    ```sh
-   solocrop docs/gallery/six/album -r docs/gallery/six/standing.png --padding 0 --threshold 0.45 -o picks-strict
+   solocrop gallery-album -r standing.png --padding 0 --threshold 0.45 -o picks-strict
    ```
 
 2. 比較 `picks-strict/group.jpg` 和 `picks-standing/group.jpg`。留白預設為 `0.04`，在空間允許時每邊預留 4%。設成 `0` 會去掉這部分額外留白。臉孔距離門檻預設為 `0.52`，降至 `0.45` 會要求更接近參考照的匹配，可能略過更多照片。
@@ -148,11 +127,10 @@
 ## 保留合照中的場景
 
 1. 將同一人的兩張或以上單人照放入 `reference-photos/`，把合照放入 `album/`。
-2. 在已啟用的虛擬環境、專案根目錄中執行以下指令。
+2. 安裝例子六的 CPU 套件後，執行下方指令。
 3. 打開 `picks/` 裡的 PNG。透明區域是被移除的旁人，背景仍然可見。若一組參考照中有相片偵測到零張或多張臉孔，CLI 會列出檔名並繼續使用其餘可用人像；所有參考照都無法使用時會停止。
 
 ```sh
-python -m pip install ".[cutout]"
 solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 ```
 
@@ -160,9 +138,8 @@ solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
 
 `--reid` 會用臉孔辨認目標，並在臉孔證據不足時，用 OSNet 比較人物外觀。準備一張清楚的臉部近照，再加一至兩張同一人的可見全身照。全身外觀比對會比較原圖與去背景後的 OSNet 特徵，也會檢查上下倒轉的外觀和人物遮罩內的顏色。此方法最適合同一場活動中衣著相近的照片。靠全身外觀選出的裁切圖會使用透明背景。
 
-在已啟用的 Python 環境、專案根目錄中執行以下指令。輸出的 PNG 會用人物遮罩移除偵測到的旁人。有兩張臉部近照且第一個模型未能配對時，第二個臉孔模型會檢查旋轉後的影像。SoloCrop 會下載並校驗 OSNet 權重（約 8 MiB），並在用到 SFace 時下載其權重（約 37 MiB）。
+安裝例子六的 CPU 套件後，執行下方指令。輸出的 PNG 會用人物遮罩移除偵測到的旁人。有兩張臉部近照且第一個模型未能配對時，第二個臉孔模型會檢查旋轉後的影像。SoloCrop 會下載並校驗 OSNet 權重（約 8 MiB），並在用到 SFace 時下載其權重（約 37 MiB）。
 
 ```sh
-python -m pip install ".[cutout]"
 solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 ```

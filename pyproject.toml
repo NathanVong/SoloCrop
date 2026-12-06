@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solocrop-cli"
-version = "0.5.0"
+version = "0.6.0"
 description = "Crop a photo collection around one selected person, locally."
 readme = "README.md"
 keywords = ["photo-cropping", "photo-processing", "computer-vision", "face-recognition", "cli", "offline"]
@@ -25,4 +25,4 @@ solocrop = "solocrop.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-solocrop = ["data/face_detection_yunet_2023mar.onnx", "data/YuNet-LICENSE"]
+solocrop = ["data/face_detection_yunet_2023mar.onnx", "data/YuNet-LICENSE", "data/demo/*.png", "data/demo/album/*.jpg"]
