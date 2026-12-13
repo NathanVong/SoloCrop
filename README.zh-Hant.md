@@ -10,6 +10,8 @@
 
 照片留在你的裝置上。SoloCrop 在 CPU 上執行，支援 Linux、macOS 和 Windows。CLI 訊息先顯示英文，再顯示繁體中文。
 
+**[SoloCrop v0.7.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.7.0)** · 用 `--review` 並排核對原圖與裁圖，快速找出略過和出錯的相片。 [核對整批相片](#核對整批相片)
+
 ## 示範
 
 同一張六人合照，換一張參考照就能裁出另一位人物。下方兩張裁圖均由 CLI 產生。
@@ -25,7 +27,7 @@
 安裝最新版 uv 後，把以下指令貼到終端機或 PowerShell。uv 會準備 Python，並從 Release 安裝包執行示例。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
-uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl" solocrop --demo
+uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl" solocrop --demo --review
 ```
 
 在目前的資料夾開啟 `solocrop-demo/group.jpg`，即可看到從六人合照裁出的坐姿人物。SoloCrop 會列出正在下載的模型並核對校驗碼。示例首次執行會下載約 49 MiB 的模型。
@@ -40,7 +42,9 @@ uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/Solo
 
 SoloCrop 讀取 `album/` 第一層的 JPEG、PNG 和靜態 WebP，將比對成功的結果存為 PNG 到 `picks/`，並保留原圖和既有輸出。首次執行會下載 CPU 套件及額外模型。`[cutout]` 模式使用的套件支援 Linux x64／ARM64、Windows x64 及 Apple 晶片的 macOS。Intel Mac 可使用示例中的基本臉孔裁切模式。[指令教學](docs/usage.zh-Hant.md)
 
-開啟 `picks/review.html` 並排比較原圖和裁圖。取消勾選「已輸出」即可集中查看略過和出錯的相片及原因。點擊圖片可開啟原尺寸檔案。頁面包含本機絕對路徑，移動相片後連結可能失效。再次執行會另存為 `review-2.html` 等新檔。
+## 核對整批相片
+
+試跑示例後，開啟 `solocrop-demo/review.html`。處理自己的相簿後，開啟 `picks/review.html` 並排比較原圖和裁圖。取消勾選「已輸出」即可集中查看略過和出錯的相片及原因。點擊圖片可開啟原尺寸檔案。頁面包含本機絕對路徑，移動相片後連結可能失效。再次執行會另存為 `review-2.html` 等新檔。
 
 ## 透明去背
 
@@ -143,4 +147,4 @@ python benchmarks/check_reid.py benchmarks/reid
 
 ---
 
-如果 SoloCrop 幫你省下整理照片的時間，可以在 GitHub 收藏這個專案。[前往 SoloCrop](https://github.com/NathanVong/SoloCrop)
+如果 SoloCrop 幫你省下整理照片的時間，可以在 GitHub 收藏這個專案。
