@@ -11,7 +11,7 @@ Start with the included six-person photo. Then use the same commands with your o
 2. Install SoloCrop for the examples below. uv sets up the Python environment and the `solocrop` command.
 
    ```sh
-   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl"
+   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl"
    ```
 
 3. Check that the command displays its help. If your terminal cannot find `solocrop`, run `uv tool update-shell`, reopen the terminal and try again.
@@ -40,7 +40,7 @@ Start with the included six-person photo. Then use the same commands with your o
 
 ## Example 2 · Pick a different person
 
-1. Download `group.jpg` into a folder called `gallery-album` and save `standing.png` next to that folder. Use `-r` for the standing person's reference and `-o` for a new output folder. [Download group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/album/group.jpg) · [Download standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/standing.png)
+1. Download `group.jpg` into a folder called `gallery-album` and save `standing.png` next to that folder. Use `-r` for the standing person's reference and `-o` for a new output folder. [Download group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/album/group.jpg) · [Download standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/standing.png)
 
    ```sh
    solocrop gallery-album -r standing.png -o picks-standing

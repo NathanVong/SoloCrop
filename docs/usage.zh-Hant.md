@@ -11,7 +11,7 @@
 2. 安裝 SoloCrop 以執行以下例子。uv 會準備 Python 環境和 `solocrop` 指令。
 
    ```sh
-   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl"
+   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl"
    ```
 
 3. 確認指令能顯示說明。如果終端機找不到 `solocrop`，執行 `uv tool update-shell`，重新開啟終端機再試一次。
@@ -40,7 +40,7 @@
 
 ## 例子二 · 改選另一位人物
 
-1. 將 `group.jpg` 下載至名為 `gallery-album` 的資料夾，並將 `standing.png` 存在該資料夾旁。用 `-r` 指定站姿人物的參考照，再用 `-o` 指定新的輸出資料夾。[下載 group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/album/group.jpg) · [下載 standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.6.0/docs/gallery/six/standing.png)
+1. 將 `group.jpg` 下載至名為 `gallery-album` 的資料夾，並將 `standing.png` 存在該資料夾旁。用 `-r` 指定站姿人物的參考照，再用 `-o` 指定新的輸出資料夾。[下載 group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/album/group.jpg) · [下載 standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/standing.png)
 
    ```sh
    solocrop gallery-album -r standing.png -o picks-standing

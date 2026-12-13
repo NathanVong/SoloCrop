@@ -25,7 +25,7 @@
 安裝最新版 uv 後，把以下指令貼到終端機或 PowerShell。uv 會準備 Python，並從 Release 安裝包執行示例。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
-uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl" solocrop --demo
+uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl" solocrop --demo
 ```
 
 在目前的資料夾開啟 `solocrop-demo/group.jpg`，即可看到從六人合照裁出的坐姿人物。SoloCrop 會列出正在下載的模型並核對校驗碼。示例首次執行會下載約 49 MiB 的模型。
@@ -35,10 +35,12 @@ uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/downlo
 將待處理相片放進 `album/`，把同一人的兩張清晰人像放進 `reference-photos/`。如有同一場活動的全身照，也可一併加入。以下指令使用實測中的臉孔和全身外觀比對模式，並自動安裝所需的 CPU 套件。
 
 ```sh
-uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid -o "./picks"
+uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid --review -o "./picks"
 ```
 
 SoloCrop 讀取 `album/` 第一層的 JPEG、PNG 和靜態 WebP，將比對成功的結果存為 PNG 到 `picks/`，並保留原圖和既有輸出。首次執行會下載 CPU 套件及額外模型。`[cutout]` 模式使用的套件支援 Linux x64／ARM64、Windows x64 及 Apple 晶片的 macOS。Intel Mac 可使用示例中的基本臉孔裁切模式。[指令教學](docs/usage.zh-Hant.md)
+
+開啟 `picks/review.html` 並排比較原圖和裁圖。取消勾選「已輸出」即可集中查看略過和出錯的相片及原因。點擊圖片可開啟原尺寸檔案。頁面包含本機絕對路徑，移動相片後連結可能失效。再次執行會另存為 `review-2.html` 等新檔。
 
 ## 透明去背
 
@@ -49,7 +51,7 @@ SoloCrop 讀取 `album/` 第一層的 JPEG、PNG 和靜態 WebP，將比對成�
 要在日後直接使用較短的 `solocrop` 指令，請安裝工具及 CPU 套件。如果終端機找不到 `solocrop`，執行 `uv tool update-shell` 後重新開啟終端機。[安裝步驟](docs/usage.zh-Hant.md#準備終端機)
 
 ```sh
-uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]"
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]"
 ```
 
 ```sh
@@ -88,6 +90,7 @@ solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 | --- | --- | --- |
 | `folder` | 處理自己的相片時必填 | 相簿目錄 |
 | `-r, --reference` | 處理自己的相片時必填 | 目標人物的參考照或資料夾，可重複指定 |
+| `--review` | 關閉 | 在輸出資料夾建立本機 HTML 核對頁 |
 | `--demo` | 關閉 | 裁切工具內附的六人合照 |
 | `-o, --output` | `<folder>/solocrop-output` 或 `./solocrop-demo` | 輸出目錄 |
 | `--padding` | `0.04` | 每邊要求預留的比例 |

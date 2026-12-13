@@ -25,7 +25,7 @@ The reference portraits are details from the original. Rectangular crops can inc
 Install the latest uv, then paste this command into Terminal or PowerShell. uv sets up Python and runs the demo from the release wheel. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
-uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl" solocrop --demo
+uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl" solocrop --demo
 ```
 
 Open `solocrop-demo/group.jpg` in your current folder to see the seated person's crop from the six-person photo. SoloCrop reports each model download and checks its checksum. The demo downloads about 49 MiB of models the first time.
@@ -35,10 +35,12 @@ Open `solocrop-demo/group.jpg` in your current folder to see the seated person's
 Put the photos to process in `album/` and two clear portraits of the same person in `reference-photos/`. Add full-body photos from the same event if available. This command uses the face and body matching mode from the benchmarks and installs its CPU dependencies automatically.
 
 ```sh
-uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid -o "./picks"
+uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid --review -o "./picks"
 ```
 
 SoloCrop scans JPEG, PNG, and static WebP files at the top level of `album/`. It writes matched PNGs to `picks/`, preserving source photos and existing outputs. The first run downloads the CPU dependencies and additional models. The `[cutout]` modes use wheels available for Linux x64/ARM64, Windows x64 and Apple silicon macOS. On Intel Macs, use the basic face-crop mode from the demo. [Command guide](docs/usage.md)
+
+Open `picks/review.html` to compare originals and crops side by side. Uncheck Saved to focus on skipped photos and errors with their reasons. Click a photo to open it at full size. The page contains absolute local paths, so moving photos can break links. Repeat runs create new files such as `review-2.html`.
 
 ## Transparent cutouts
 
@@ -49,7 +51,7 @@ Add `--cutout` to match the target face, remove the background with Mask R-CNN, 
 To use the shorter `solocrop` command for repeat runs, install the tool with its CPU dependencies. If your terminal cannot find `solocrop`, run `uv tool update-shell` and reopen the terminal. [Installation steps](docs/usage.md#set-up-your-terminal)
 
 ```sh
-uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.6.0/solocrop_cli-0.6.0-py3-none-any.whl[cutout]"
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]"
 ```
 
 ```sh
@@ -88,6 +90,7 @@ solocrop "./album" -r "./reference-photos" --reid -o "./picks"
 | --- | --- | --- |
 | `folder` | Required for your own photos | Album directory |
 | `-r, --reference` | Required for your own photos | One photo or a folder of photos of the target. May be repeated. |
+| `--review` | Off | Create a local HTML review page in the output folder |
 | `--demo` | Off | Crop the six-person photo bundled with the tool |
 | `-o, --output` | `<folder>/solocrop-output` or `./solocrop-demo` | Output directory |
 | `--padding` | `0.04` | Requested margin on each side |

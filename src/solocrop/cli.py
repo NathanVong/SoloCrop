@@ -85,6 +85,7 @@ def run(args):
         raise ValueError("No usable reference portraits / 沒有可用的參考人像")
     reference = descriptors[0] if len(descriptors) == 1 else ReferenceSet(tuple(descriptors))
     output.mkdir(parents=True, exist_ok=True)
+    review = [] if getattr(args, "review", False) else None
     saved = skipped = errors = 0
     for path in files:
         dest = output / (f"{path.name}.png" if segmenter else path.name)
@@ -110,12 +111,22 @@ def run(args):
             save_crop(cropped, dest)
             print(f"Saved / 已輸出 {dest}")
             saved += 1
+            if review is not None:
+                review.append(("saved", path, dest, ""))
         except (Skip, FileExistsError) as err:
             print(f"Skipped / 略過 {path.name}｜{err}")
             skipped += 1
+            if review is not None:
+                review.append(("skipped", path, None, str(err)))
         except (OSError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:
             print(f"Error / 錯誤 {path.name}｜{err}", file=sys.stderr)
             errors += 1
+            if review is not None:
+                review.append(("error", path, None, str(err)))
+    if review is not None:
+        from .review import write_review
+
+        print(f"Review / 核對相片 {write_review(output, review)}")
     print(f"Saved {saved}, skipped {skipped}, errors {errors} / 已輸出 {saved} 張，略過 {skipped} 張，錯誤 {errors} 張")
     return 1 if errors else 0
 
@@ -132,6 +143,8 @@ def main(argv=None):
     parser.add_argument("folder", nargs="?", type=Path, help="Photo folder / 相片資料夾")
     parser.add_argument("--reference", "-r", action="append", type=Path,
                         help="Reference photo or folder for one person (repeatable) / 同一人的參考照或資料夾（可重複指定）")
+    parser.add_argument("--review", action="store_true",
+                        help="Save a local HTML review page / 儲存本機 HTML 核對頁面")
     parser.add_argument("--demo", action="store_true",
                         help="Crop the bundled group photo (default output: ./solocrop-demo) / 裁切內附合照（預設輸出至 ./solocrop-demo）")
     parser.add_argument("--output", "-o", type=Path, help="Output directory (default: solocrop-output inside the photo folder) / 輸出資料夾（預設為輸入目錄下的 solocrop-output）")
