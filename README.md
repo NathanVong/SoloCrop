@@ -143,4 +143,4 @@ python benchmarks/check_reid.py benchmarks/reid
 
 ---
 
-If SoloCrop saves you time sorting photos, star the project on GitHub. [SoloCrop on GitHub](https://github.com/NathanVong/SoloCrop)
+If SoloCrop saves you time sorting photos, star the project on GitHub. 
