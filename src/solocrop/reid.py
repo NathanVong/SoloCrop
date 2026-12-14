@@ -1,6 +1,7 @@
 """Face and person appearance matching for segmented album photos."""
 from dataclasses import dataclass
 import math
+import os
 
 import cv2
 import numpy as np
@@ -24,6 +25,8 @@ class AppearanceReference:
     patch: np.ndarray | None
     close_face: bool
     colors: np.ndarray | None
+    face_size: float = 0
+    texture: tuple | None = None
 
 
 def clipped_box(box, size):
@@ -43,15 +46,28 @@ def clear_match(scores, minimum, margin):
     return best
 
 
-def find_patch(image, patch):
+def usable_patch(pixels):
+    # Measure spatial detail independently of the colour of the background.
+    return min(pixels.shape[:2]) >= 12 and cv2.meanStdDev(pixels)[1].mean() >= 12
+
+
+def find_patch(image, patch, preview=None):
     """Locate an unchanged crop, including common resizes of a saved crop."""
     if patch is None:
         return None
     height, width = patch.shape[:2]
     for factor in (1, 0.5, 2):
         w, h = round(width * factor), round(height * factor)
-        if min(w, h) < 16 or w > image.shape[1] or h > image.shape[0]:
+        if min(w, h) < 6 or w > image.shape[1] or h > image.shape[0]:
             continue
+        # First rule out unrelated photos at low resolution. The preview
+        # only rejects candidates. Coordinates, uniqueness and the final
+        # pixel comparison are always computed at full resolution.
+        if preview is not None and min(w, h) >= 48:
+            size = (round(w * preview.shape[1] / image.shape[1]), round(h * preview.shape[0] / image.shape[0]))
+            reduced = cv2.resize(patch, size, interpolation=cv2.INTER_AREA)
+            if cv2.matchTemplate(preview, reduced, cv2.TM_SQDIFF_NORMED).min() > 0.12:
+                continue
         candidate = cv2.resize(patch, (w, h), interpolation=cv2.INTER_AREA)
         errors = cv2.matchTemplate(image, candidate, cv2.TM_SQDIFF_NORMED)
         error, _, (left, top), _ = cv2.minMaxLoc(errors)
@@ -63,6 +79,15 @@ def find_patch(image, patch):
         if float(errors.min()) <= max(0.003, 1.4 * error):
             continue
         original = image[top:top + h, left:left + w]
+        if min(w, h) < 16:
+            # A tiny piece of a photo is unsafe for approximate matching.
+            # Require a unique, textured, pixel-exact round trip instead.
+            if not usable_patch(patch) or float(errors.min()) < 0.02:
+                continue
+            rebuilt = Image.fromarray(original).resize((width, height), Image.Resampling.BICUBIC)
+            if np.array_equal(rebuilt, patch):
+                return left, top, left + w, top + h
+            continue
         reconstructed = cv2.resize(original, (width, height), interpolation=cv2.INTER_CUBIC)
         # Verify the pixels after undoing the change in scale. This rejects
         # false matches where template downsampling blurred distinct details.
@@ -72,24 +97,35 @@ def find_patch(image, patch):
     return None
 
 
-def patch_match(image, patch, probabilities):
-    box = find_patch(image, patch)
-    if box is None:
+def patch_match(image, patch, probabilities, preview=None):
+    box = find_patch(image, patch, preview)
+    if box is None or not len(probabilities):
         return None
     left, top, right, bottom = box
-    width, height = right - left, bottom - top
-    coverage = []
-    for probability in probabilities:
-        mh, mw = probability.shape
-        sx, sy = mw / image.shape[1], mh / image.shape[0]
-        l, t, r, b = round(left*sx), round(top*sy), round(right*sx), round(bottom*sy)
-        if r <= l or b <= t:
-            return None
-        area = probability[t:b, l:r]
-        central = area[:max(1, area.shape[0] * 2 // 3),
-                       area.shape[1] // 4:max(1, area.shape[1] * 3 // 4)]
-        coverage.append(0.50 * float(central.mean()) + 0.50 * float(area.mean()))
-    return clear_match(coverage, 0.28, 0.06)
+    mh, mw = probabilities.shape[1:]
+    sx, sy = mw / image.shape[1], mh / image.shape[0]
+    l, t, r, b = round(left*sx), round(top*sy), round(right*sx), round(bottom*sy)
+    if r <= l or b <= t:
+        return None
+    area = probabilities[:, t:b, l:r]
+    height, width = area.shape[1:]
+    central = area[:, :max(1, height * 2 // 3), width // 4:max(1, width * 3 // 4)]
+    coverage = 0.50 * (central.mean(axis=(1, 2)) + area.mean(axis=(1, 2)))
+    match = clear_match(coverage, 0.28, 0.06)
+    if match is not None or coverage.max() < 0.28:
+        return match
+
+    # Two people may both fill the centre of an upper-body crop. Only use
+    # its outer edges to break a tie when one silhouette fits the crop well.
+    alignment = np.zeros(len(coverage))
+    for i in np.flatnonzero(coverage >= max(0.28, coverage.max() - 0.06)):
+        bounds = Image.fromarray(probabilities[i] >= 0.5).getbbox()
+        if bounds is None:
+            continue
+        x, y, end, _ = bounds
+        if abs(y-t) <= 0.2 * (b-t):
+            alignment[i] = max(0, min(end, r) - max(x, l)) / (max(end, r) - min(x, l))
+    return clear_match(alignment, 0.75, 0.12)
 
 
 def overlapping_proposals(probabilities, index):
@@ -151,10 +187,101 @@ def masked_appearance(image, box, probability):
     foreground = foreground[top:bottom, left:right]
     patch = np.asarray(image.crop(box))
     lab = cv2.cvtColor(patch, cv2.COLOR_RGB2LAB)
-    bins = cv2.calcHist([lab], [0, 1, 2], foreground.astype(np.uint8), [8, 8, 8], [0, 256] * 3)
-    colors = np.sqrt(bins.ravel() / max(float(bins.sum()), 1))
+    # The global histogram handles pose changes. Three horizontal bands
+    # distinguish e.g. a dark jacket and light trousers from the reverse.
+    mask = foreground.astype(np.uint8)
+
+    def histogram(region):
+        bins = cv2.calcHist([lab[region]], [0, 1, 2], mask[region], [8, 8, 8], [0, 256] * 3)
+        return np.sqrt(bins.ravel() / max(float(bins.sum()), 1))
+
+    bands = [histogram(slice(i*len(lab)//3, (i+1)*len(lab)//3)) for i in range(3)]
+    colors = np.stack([histogram(slice(None)), *bands])
     clean = Image.fromarray(np.where(foreground[..., None], patch, np.uint8(127)))
     return clean, colors
+
+
+def texture_features(clean):
+    """Extract scale and rotation invariant details from a masked body crop."""
+    pixels = np.asarray(clean.convert("L"))
+    scale = min(3.0, 640 / max(pixels.shape))
+    size = tuple(max(1, round(n * scale)) for n in pixels.shape[::-1])
+    gray = cv2.resize(pixels, size, interpolation=cv2.INTER_CUBIC)
+    sift = cv2.SIFT_create(nfeatures=1600, contrastThreshold=0.015)
+    points, features = sift.detectAndCompute(gray, None)
+    if len(points) < 8:
+        return None
+    # RootSIFT reduces the influence of a few high-contrast edges.
+    features = np.sqrt(features / np.maximum(features.sum(axis=1, keepdims=True), 1))
+    return np.float32([p.pt for p in points]), features
+
+
+def texture_agrees(first, second):
+    """Require distinctive features with a single coherent geometric transform."""
+    if first is None or second is None:
+        return False
+    src, a = first
+    dst, b = second
+    matcher = cv2.BFMatcher(cv2.NORM_L2)
+    reverse = {u.queryIdx: u.trainIdx for u, v in matcher.knnMatch(b, a, k=2)
+               if u.distance < 0.90 * v.distance}
+    matches = [(u.queryIdx, u.trainIdx) for u, v in matcher.knnMatch(a, b, k=2)
+               if u.distance < 0.85 * v.distance and reverse.get(u.trainIdx) == u.queryIdx]
+    if len(matches) < 8:
+        return False
+    i, j = np.array(matches).T
+    transform, inliers = cv2.estimateAffinePartial2D(src[i], dst[j], ransacReprojThreshold=10)
+    if transform is None or not 0.25 <= np.linalg.norm(transform[:, 0]) <= 4:
+        return False
+    common = src[i[inliers.ravel() > 0]]
+    distinct = len(np.unique(common.round(), axis=0))
+    return distinct >= max(8, 0.20 * len(matches)) and np.ptp(common, axis=0).max() >= 40
+
+
+def select_body(plain, learned, colors, area):
+    """Resolve a candidate using independent body views and foreground colour."""
+    chromatic = colors[:, :, 0]
+    layout = colors[:, :, 1:].mean(axis=2)
+    combined = 0.55 * learned + 0.45 * chromatic
+    eligible = (chromatic >= 0.80) & (learned >= 0.49)
+    strongest = np.where(eligible, combined, 0).max(axis=1)
+    selected = clear_match(strongest, 0.70, 0.035)
+    if selected is None:
+        # A similar global palette alone cannot resolve a close call.
+        spatial = 0.55 * learned + 0.20 * chromatic + 0.25 * layout
+        supported = (layout >= 0.85) & (learned >= 0.65)
+        selected = clear_match(np.where(supported, spatial, 0).max(axis=1), 0.80, 0.035)
+        if selected is not None and selected != np.argmax(strongest):
+            selected = None
+    if selected is None and plain.shape[1] >= 2:
+        # Uniforms and dark coats can give two candidates equally strong
+        # global scores. Prefer consistent agreement across two portraits
+        # on both the original OSNet view and the arrangement of colours.
+        agreement = 0.55 * plain + 0.45 * layout
+        ranked = np.partition(agreement, -2, axis=1)[:, -2:].mean(axis=1)
+        selected = clear_match(ranked, 0.80, 0.04)
+        if selected is not None and strongest[selected] < 0.78:
+            selected = None
+    if selected is None and plain.shape[1] >= 2:
+        # Two different photos can agree strongly on the same unmodified
+        # view even when another person wears very similar colours.
+        consensus = np.partition(plain, -2, axis=1)[:, -2:].mean(axis=1)
+        selected = clear_match(consensus, 0.68, 0.065)
+        if selected is not None and strongest[selected] < 0.78:
+            selected = None
+    if selected is None:
+        selected = clear_match(plain.max(axis=1), 0.83, 0.08)
+    if selected is None:
+        return None
+
+    # Require more texture evidence on small background figures. Check the
+    # winner after ranking, so a weak rival cannot make a close call clear.
+    pixels = area[selected]
+    minimum = 0.75 if pixels < 32**2 else 0.60 if pixels < 64**2 else 0.49
+    # A weak descriptor and a matching palette can identify the wrong
+    # person if the garments are in entirely different places.
+    reliable = (learned[selected] >= 0.65) | (layout[selected] >= 0.60)
+    return selected if np.any(reliable & (learned[selected] >= minimum)) else None
 
 
 def appearance_matte(image, probabilities, index, padding, *, subject=None):
@@ -162,28 +289,55 @@ def appearance_matte(image, probabilities, index, padding, *, subject=None):
     original = subject is None
     subject = probabilities[index] if original else subject
     competitor = np.zeros_like(subject)
+    core = probabilities[index] >= 0.50
+    area = np.count_nonzero(core)
     for i, candidate in enumerate(probabilities):
         if i != index:
+            # A small torso fragment entirely inside a verified full-body
+            # proposal should not punch a hole in the refined result.
+            if not original:
+                other = candidate >= 0.50
+                size = np.count_nonzero(other)
+                if size < area / 3 and np.count_nonzero(core & other) >= 0.90 * size:
+                    continue
             np.maximum(competitor, candidate, out=competitor)
     owned = refine_mask(probabilities, index) if original else subject >= 0.35
-    if original:
-        core = subject >= 0.50
-        pressure = np.count_nonzero(core & (competitor >= 0.55)) / max(1, np.count_nonzero(core))
-        if 0.15 <= pressure <= 0.50:
-            # In partial overlaps, keep only confident subject pixels.
-            # Low-confidence parts of the same proposal can trail onto clothing.
-            owned &= subject >= 0.45
-    owned &= (competitor < 0.35) | (subject + 0.12 >= competitor)
+    pressure = np.count_nonzero(core & (competitor >= 0.55)) / max(1, area)
+    if original and 0.15 <= pressure <= 0.50:
+        # In partial overlaps, keep only confident subject pixels.
+        # Low-confidence parts of the same proposal can trail onto clothing.
+        owned &= subject >= 0.45
+    # A small contested border on a confident mask is safe to trim.
+    # For large overlaps that rule can delete a whole shoulder or torso.
+    sharp_edge = (pressure < 0.15 and (not original or pressure >= 0.05)
+                  and area and probabilities[index][core].mean() >= 0.88)
+    margin = 0.20 if sharp_edge else -0.12
+    owned &= (competitor < 0.35) | (subject >= competitor + margin)
     matte = Image.fromarray(owned.astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
     return padded_bounds(matte.getbbox(), image.size, padding), matte
 
 
 class AppearanceMatcher:
     def __init__(self, model_dir):
+        # Some runtimes initialise telemetry during import.
+        os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+        try:
+            import onnxruntime as ort
+        except ImportError as err:
+            raise RuntimeError(
+                "-b needs the cutout extra / -b 需要安裝 cutout 選用套件。\n"
+                "Setup / 安裝指南 https://github.com/NathanVong/SoloCrop#quick-start"
+            ) from err
+
         self.model_dir = model_dir
         self.aligned_faces = None
         weights = ensure_model(model_dir, WEIGHTS_BASE, WEIGHTS_NAME, WEIGHTS_SHA256)
-        self.network = cv2.dnn.readNetFromONNX(str(weights))
+        ort.disable_telemetry_events()
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = min(4, max(1, cv2.getNumThreads()))
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        self.network = ort.InferenceSession(str(weights), options, providers=["CPUExecutionProvider"])
+        self.input_name = self.network.get_inputs()[0].name
 
     def embed(self, images):
         patches = [cv2.resize(np.asarray(image), (128, 256), interpolation=cv2.INTER_LINEAR) for image in images]
@@ -191,18 +345,20 @@ class AppearanceMatcher:
         batches = []
         for start in range(0, len(normalized), 12):
             batch = normalized[start:start+12]
-            self.network.setInput(cv2.dnn.blobFromImages(batch))
-            batches.append(self.network.forward().reshape(len(batch), -1))
+            output = self.network.run(None, {self.input_name: cv2.dnn.blobFromImages(batch)})[0]
+            batches.append(output.reshape(len(batch), -1))
         features = np.concatenate(batches)
         return features / np.maximum(np.linalg.norm(features, axis=1, keepdims=True), 1e-8)
 
     def reference(self, image, detector, segmenter):
-        faces, _ = detector.reference_embeddings(image)
-        face = detector.reference(image) if len(faces) == 1 else ()
         pixels = np.asarray(image)
-        patch = pixels.copy() if min(image.size) >= 24 and pixels.std() >= 12 else None
+        patch = pixels.copy() if usable_patch(pixels) else None
+        if min(image.size) < 24 and patch is not None:
+            return AppearanceReference((), None, patch, False, None)
+        faces, features = detector.reference_embeddings(image)
+        face = detector.reference(image, vectors=features) if len(faces) == 1 else ()
         close_face = bool(face and faces[0][3] - faces[0][1] >= 0.35 * image.height)
-        body = colors = None
+        body = colors = texture = None
         if not close_face:
             boxes, probabilities = segmenter.predict(image)
             if len(boxes):
@@ -224,11 +380,13 @@ class AppearanceMatcher:
                             and float(masks[index].mean()) >= 0.22):
                         clean, colors = masked_appearance(image, box, probabilities[index])
                         body = self.embed([image.crop(box), clean])
+                        texture = texture_features(clean)
                         if face and face_mask_match(probabilities, faces[0], image.size) != index:
                             face = ()
         if not face and body is None and patch is None:
             raise UnusableReference("No usable reference person / 找不到可用的參考人物")
-        return AppearanceReference(face, body, patch, close_face, colors)
+        face_size = min(faces[0][2] - faces[0][0], faces[0][3] - faces[0][1]) if face else 0
+        return AppearanceReference(face, body, patch, close_face, colors, face_size, texture)
 
     def locate(self, image, detector, references, threshold, predictions):
         boxes, probabilities = predictions
@@ -238,8 +396,11 @@ class AppearanceMatcher:
         # Partial references can be verified when they are crops from the
         # source image. This does not supply cross-photo identity evidence.
         pixels = np.asarray(image)
+        preview = None
+        if image.width * image.height > 1_000_000 and min(image.size) >= 48:
+            preview = cv2.resize(pixels, (image.width // 4, image.height // 4), interpolation=cv2.INTER_AREA)
         matches = {i for ref in references
-                   if (i := patch_match(pixels, ref.patch, probabilities)) is not None}
+                   if (i := patch_match(pixels, ref.patch, probabilities, preview)) is not None}
         if len(matches) == 1:
             return matches.pop(), None, []
 
@@ -248,11 +409,20 @@ class AppearanceMatcher:
         faces = []
         reliable_face = bool(face_references)
         if not face_references:
-            face_references = tuple(ref.face for ref in references if ref.face)
+            # A distant face in a full-body photograph can match a bystander.
+            # Prefer its appearance descriptor when facial detail is scarce.
+            face_references = tuple(
+                ref.face for ref in references if ref.face and (ref.body is None or ref.face_size >= 40)
+            )
         if face_references:
             profile = face_references[0] if len(face_references) == 1 else ReferenceSet(face_references)
             try:
-                face_limit = 0.48 if len(face_references) > 1 else 0.43
+                # A high-resolution portrait can occupy less than a third
+                # of a full-body photo. Keep the stricter distance limit
+                # for small faces without another usable view.
+                detailed = sum(ref.face_size >= 48 for ref in references)
+                large = any(ref.face_size >= 128 for ref in references)
+                face_limit = 0.48 if detailed >= 2 or large else 0.43
                 face_threshold = threshold if reliable_face else min(threshold, face_limit)
                 faces, face_index = detector.locate(image, profile, face_threshold, boxes)
                 neighbours = [face for i, face in enumerate(faces) if i != face_index]
@@ -306,17 +476,34 @@ class AppearanceMatcher:
         silhouette = features[:, 1] @ profiles[:, 1].T
         rotated = features[:, 2] @ profiles[:, 0].T
         learned = np.maximum.reduce((plain, silhouette, rotated - 0.03))
-        chromatic = np.stack(colors) @ np.stack([ref.colors for ref in references]).T
-        fused = 0.55 * learned + 0.45 * chromatic
-        strongest = np.where((chromatic >= 0.80) & (learned >= 0.49), fused, 0).max(axis=1)
-        selected = clear_match(strongest, 0.70, 0.035)
-        if selected is None:
-            selected = clear_match(plain.max(axis=1), 0.83, 0.08)
-        return valid[selected] if selected is not None else None
+        reference_colors = np.stack([ref.colors for ref in references])
+        similarities = np.einsum("ijk,ljk->ilj", np.stack(colors), reference_colors)
+        area = np.count_nonzero(probabilities >= 0.50, axis=(1, 2))[valid]
+        selected = select_body(plain, learned, similarities, area)
+        if selected is not None:
+            return valid[selected]
+
+        # When a pose makes the body embedding inconclusive, matching
+        # clothing colours alone cannot prove identity. Check printed
+        # patterns and other local details on the foreground instead.
+        plausible = ((learned >= 0.49) & (similarities[:, :, 0] >= 0.80)
+                     & (similarities[:, :, 1:].mean(axis=2) >= 0.70))
+        candidates = np.flatnonzero((area >= 64**2) & (plausible.sum(axis=1) >= 2))
+        if not 1 <= len(candidates) <= 3:
+            return None
+        confirmed = []
+        for i in candidates:
+            texture = texture_features(crops[3*i+1])
+            if any(texture_agrees(texture, references[j].texture) for j in np.flatnonzero(plausible[i])):
+                confirmed.append(valid[i])
+        return confirmed[0] if len(confirmed) == 1 else None
 
     def frame(self, image, detector, references, threshold, padding, predictions, *, segmenter=None):
+        if segmenter is not None:
+            predictions = segmenter.resolve_overlaps(image, predictions)
         selected, face, neighbours = self.locate(image, detector, references, threshold, predictions)
         probabilities = predictions[1]
+        fragmented = False
         if neighbours is None or face is not None:
             related = overlapping_proposals(probabilities, selected)
             if np.count_nonzero(related) > 1:
@@ -332,10 +519,12 @@ class AppearanceMatcher:
                 # Parts that agree only weakly across duplicate proposals are a
                 # common source of spill into the neighbouring subject.
                 subject[subject < 0.45] = 0
-                merged = np.concatenate((subject[None], others))
-                if face is None:
-                    return appearance_matte(image, merged, 0, padding)
-                return group_matte(image, merged, 0, neighbours, padding, detector=detector, face=face)
+                probabilities = np.concatenate((subject[None], others))
+                selected = 0
+                if face is not None:
+                    return group_matte(image, probabilities, selected, neighbours, padding,
+                                       detector=detector, face=face)
+                fragmented = True
         if segmenter is not None and face is not None:
             refined = segmenter.refine_person(image, probabilities, selected)
             if refined is not None:
@@ -349,7 +538,8 @@ class AppearanceMatcher:
                     if 0 <= x < image.width and 0 <= y < image.height and matte.getpixel((x, y)):
                         return frame, matte
         if neighbours is None:
-            return appearance_matte(image, probabilities, selected, padding)
+            refined = segmenter.refine_pose(image, probabilities[selected], fragmented=fragmented) if segmenter else None
+            return appearance_matte(image, probabilities, selected, padding, subject=refined)
         return group_matte(
             image, probabilities, selected, neighbours, padding, detector=detector, face=face
         )

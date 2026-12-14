@@ -20,16 +20,26 @@ def pixels(path):
 
 def check(model_dir, mode=None, demo=False):
     source = pixels(GALLERY / "album/group.jpg")
+    if mode == "reid" and not demo:
+        # Same-photo matching can succeed without evaluating the body
+        # network. Also check the packaged ONNX backend on real pixels.
+        from solocrop.reid import AppearanceMatcher
+
+        matcher = AppearanceMatcher(model_dir)
+        crops = [Image.fromarray(pixels(GALLERY / name / "group.jpg")) for name in ("left", "standing")]
+        vectors = matcher.embed(crops)
+        assert vectors.shape == (2, 512)
+        np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), [1, 1], atol=1e-5)
     with tempfile.TemporaryDirectory() as work:
         targets = (("left", 1),) if demo else (("left", 1), ("standing", 3))
         for name, target in targets:
-            command = ["solocrop", "--model-dir", str(model_dir.resolve())]
+            command = ["solocrop", "-m", str(model_dir.resolve())]
             if demo:
                 output = Path(work) / "solocrop-demo"
-                command.append("--demo")
+                command.append("-dR")
             else:
                 output = Path(work) / name
-                command.extend([str(GALLERY / "album"), "-r", str(GALLERY / f"{name}.png"), "-o", str(output)])
+                command.extend(["-i", str(GALLERY / "album"), "-r", str(GALLERY / f"{name}.png"), "-o", str(output)])
             if mode == "group-crop" and not demo:
                 empty_reference = Path(work) / "empty.png"
                 Image.new("RGB", (64, 64)).save(empty_reference)
@@ -37,6 +47,8 @@ def check(model_dir, mode=None, demo=False):
             if mode:
                 command.append(f"--{mode}")
             subprocess.run(command, cwd=work, check=True)
+            if demo:
+                assert (output / "review.html").is_file()
             if mode:
                 with Image.open(output / "group.jpg.png") as photo:
                     rgba = np.asarray(photo.convert("RGBA"))

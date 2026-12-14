@@ -4,18 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solocrop-cli"
-version = "0.7.0"
-description = "Crop a photo collection around one selected person, locally."
+version = "0.8.0"
+description = "Find and crop the same person across an album using reference photos and a local CLI."
 readme = "README.md"
-keywords = ["photo-cropping", "photo-processing", "computer-vision", "face-recognition", "cli", "offline"]
+keywords = ["photo-cropping", "person-reidentification", "computer-vision", "face-recognition", "cli", "offline"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Graphics",
+]
 requires-python = ">=3.10"
 dependencies = ["dlib-bin>=19.24,<21", "numpy>=1.26,<3", "opencv-python-headless>=4.10,<5", "Pillow>=10.3,<13"]
 
 [project.optional-dependencies]
-cutout = ["torch>=2.4,<3", "torchvision>=0.19,<1"]
+cutout = ["torch>=2.4,<3", "torchvision>=0.19,<1", "onnxruntime>=1.20,<2"]
 
 [project.urls]
 Repository = "https://github.com/NathanVong/SoloCrop"
+Documentation = "https://github.com/NathanVong/SoloCrop/blob/main/docs/usage.md"
+Releases = "https://github.com/NathanVong/SoloCrop/releases"
 Issues = "https://github.com/NathanVong/SoloCrop/issues"
 
 [project.scripts]

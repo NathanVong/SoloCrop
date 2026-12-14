@@ -138,8 +138,8 @@ def group_matte(image, probabilities, index, neighbours, padding, *, detector=No
             foreign |= probability >= 0.35
     foreign &= ~subject
     alpha = Image.fromarray((~foreign).astype(np.uint8) * 255).resize(image.size, Image.Resampling.NEAREST)
-    for face in neighbours:
-        alpha.paste(0, tuple(map(int, face)))
+    for neighbour in neighbours:
+        alpha.paste(0, tuple(map(int, neighbour)))
     silhouette = Image.fromarray(subject).resize(image.size, Image.Resampling.NEAREST)
     frame = padded_bounds(silhouette.getbbox(), image.size, padding)
     if face is None:
@@ -152,6 +152,44 @@ def group_matte(image, probabilities, index, neighbours, padding, *, detector=No
             max(frame[2], body[2]), max(frame[3], body[3])), alpha
 
 
+def crowd_overlap(probabilities):
+    """Return the foreground shared by substantial person proposals."""
+    if len(probabilities) < 2:
+        return None
+    masks = probabilities >= 0.50
+    areas = np.count_nonzero(masks, axis=(1, 2))
+    # A few distant spectators should not trigger a second full-frame pass.
+    large = areas >= max(0.02 * masks[0].size, 0.20 * areas.max())
+    if np.count_nonzero(large) < 2:
+        return None
+    contenders = masks[large]
+    votes = np.count_nonzero(contenders, axis=0)
+    foreground = votes > 0
+    # Compare the contested area to a pair of full-sized people at most.
+    # A row of spectators should not dilute a conflict in the foreground.
+    shared = np.count_nonzero(votes > 1)
+    scale = min(np.count_nonzero(foreground), 2 * areas.max())
+    return foreground, float(shared / scale)
+
+
+def separate_luggage(people, bags):
+    """Remove an independently detected bag protruding from a silhouette."""
+    for bag in bags:
+        exterior = bag >= 0.50
+        bag_area = np.count_nonzero(exterior)
+        if not bag_area:
+            continue
+        edge = cv2.dilate((bag >= 0.30).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        for person in people:
+            core = person >= 0.50
+            shared = np.count_nonzero(core & exterior)
+            # A mask entirely within the torso may be a garment, strap or
+            # print. Never hollow out a person or remove a large body part.
+            if 0 < shared < 0.50 * bag_area and np.count_nonzero(core & edge) < 0.20 * np.count_nonzero(core):
+                person[edge] = 0
+    return people
+
+
 class Segmenter:
     def __init__(self, model_dir):
         try:
@@ -161,7 +199,7 @@ class Segmenter:
         except ImportError as err:
             raise RuntimeError(
                 "This mode needs the cutout extra / 此模式需要安裝 cutout 選用套件。\n"
-                "Setup / 安裝指南 https://github.com/NathanVong/SoloCrop#transparent-cutouts"
+                "Setup / 安裝指南 https://github.com/NathanVong/SoloCrop#quick-start"
             ) from err
 
         self.torch = torch
@@ -180,16 +218,40 @@ class Segmenter:
         frame.thumbnail((860, 860), Image.Resampling.LANCZOS)
         with self.torch.inference_mode():
             predictions = self.model([self.to_tensor(frame).float() / 255])[0]
-        people = predictions["labels"] == 1
+        labels = predictions["labels"]
+        people = labels == 1
         boxes = predictions["boxes"][people].numpy()
         sx, sy = image.width / frame.width, image.height / frame.height
         boxes *= np.array([sx, sy, sx, sy], dtype=boxes.dtype)
         masks = predictions["masks"][people, 0].numpy()
+        # COCO backpack, handbag and suitcase. Reuse the same network pass.
+        bags = ((labels == 27) | (labels == 31) | (labels == 33)) & (predictions["scores"] >= 0.90)
+        return boxes, separate_luggage(masks, predictions["masks"][bags, 0].numpy())
+
+    def resolve_overlaps(self, image, predictions):
+        """Retry a crowded scene when different people claim the same pixels."""
+        original = crowd_overlap(predictions[1])
+        if original is None or original[1] < 0.05:
+            return predictions
+        boxes, masks = self.predict(image.transpose(Image.Transpose.FLIP_LEFT_RIGHT))
+        masks = masks[:, :, ::-1]
+        alternate = crowd_overlap(masks)
+        if alternate is None or alternate[1] > original[1] * 0.5:
+            return predictions
+        # A missing person can make the overlap look better. Require strong
+        # agreement on the combined silhouette before changing proposals.
+        first, second = original[0], alternate[0]
+        if np.count_nonzero(first & second) < 0.80 * np.count_nonzero(first | second):
+            return predictions
+        boxes = boxes.copy()
+        boxes[:, [0, 2]] = image.width - boxes[:, [2, 0]]
         return boxes, masks
 
     def group_frame(self, image, detector, reference, threshold, padding, predictions=None):
         """Frame the visible subject and remove neighbouring people from the scene."""
-        boxes, probabilities = self.predict(image) if predictions is None else predictions
+        if predictions is None:
+            predictions = self.predict(image)
+        boxes, probabilities = self.resolve_overlaps(image, predictions)
         faces, target = detector.locate(image, reference, threshold, boxes)
         neighbours = [face for i, face in enumerate(faces) if i != target]
         index = select_mask(probabilities >= 0.50, faces[target], image.size, bystanders=neighbours)
@@ -198,6 +260,30 @@ class Segmenter:
     def cutout(self, image, detector, reference, threshold, padding):
         matte = matched_matte(image, detector, reference, threshold, self.predict(image))
         return render_cutout(image, matte, padding)
+
+    def refine_pose(self, image, subject, *, fragmented=False):
+        """Recover missing limbs when a non-upright pose confuses the model."""
+        core = subject >= 0.50
+        bounds = Image.fromarray(core).getbbox()
+        if bounds is None:
+            return None
+        l, t, r, b = bounds
+        # Dancers and athletes can be split into a torso and disconnected
+        # legs, or form a wide, sparse silhouette with extended limbs.
+        width, height = r-l, b-t
+        sparse = np.count_nonzero(core) < 0.50 * width * height
+        if not fragmented and width <= 1.25 * height and not (sparse and width >= 0.75 * height):
+            return None
+        _, rotated = self.predict(image.transpose(Image.Transpose.ROTATE_180))
+        proposals = rotated[:, ::-1, ::-1]
+        others = proposals >= 0.50
+        shared = np.count_nonzero(others & core, axis=(1, 2))
+        union = np.count_nonzero(others | core, axis=(1, 2))
+        # Avoid joining people or replacing a body with a small fragment.
+        agreeing = np.flatnonzero(shared >= 0.50 * union)
+        if len(agreeing) != 1:
+            return None
+        return np.maximum(subject, proposals[agreeing[0]])
 
     def refine_person(self, image, probabilities, index):
         """Re-evaluate a person's mask from a tighter view of the same image."""
@@ -251,6 +337,10 @@ class Segmenter:
                 full[top:bottom, left:right] = max(candidates, key=lambda entry: entry[0])[1]
                 refined.append(full)
         if not refined:
+            # A tight close-up can fill the frame. When two people overlap
+            # substantially, use the original masks to arbitrate ownership.
+            if np.count_nonzero(nearby & core) >= 0.15 * area:
+                return original
             return None
         # Agreement between close views preserves boundaries and recovers limbs.
         close = np.mean(refined, axis=0)

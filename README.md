@@ -10,7 +10,7 @@
 
 Photos stay on your device. SoloCrop runs on CPU and supports Linux, macOS, and Windows. CLI messages show English first, followed by Traditional Chinese.
 
-**[SoloCrop v0.7.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.7.0)** · Use `--review` to compare originals and crops side by side and find skipped photos and errors. [Review a batch](#review-a-batch)
+**[SoloCrop v0.8.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.8.0)** · Try `solocrop -dR`. The `-b` mode now compares clothing layout and retries segmentation when people overlap.
 
 ## Demo
 
@@ -24,126 +24,123 @@ The reference portraits are details from the original. Rectangular crops can inc
 
 ## Quick start
 
-Install the latest uv, then paste this command into Terminal or PowerShell. uv sets up Python and runs the demo from the release wheel. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+### 1. Install once
+
+[Install uv](https://docs.astral.sh/uv/getting-started/installation/) and run this in Terminal or PowerShell. The full install includes CPU support for face and body matching on Linux x64/ARM64, Windows x64 and Apple silicon Macs. For Intel Macs or a smaller face-only install, use the [basic setup](docs/usage.md#basic-install).
 
 ```sh
-uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl" solocrop --demo --review
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl[cutout]"
 ```
 
-Open `solocrop-demo/group.jpg` in your current folder to see the seated person's crop from the six-person photo. SoloCrop reports each model download and checks its checksum. The demo downloads about 49 MiB of models the first time.
+If the shell cannot find `solocrop`, run `uv tool update-shell` and reopen the terminal.
 
-### Crop your own album
-
-Put the photos to process in `album/` and two clear portraits of the same person in `reference-photos/`. Add full-body photos from the same event if available. This command uses the face and body matching mode from the benchmarks and installs its CPU dependencies automatically.
+### 2. Try the bundled photo
 
 ```sh
-uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid --review -o "./picks"
+solocrop -dR
 ```
 
-SoloCrop scans JPEG, PNG, and static WebP files at the top level of `album/`. It writes matched PNGs to `picks/`, preserving source photos and existing outputs. The first run downloads the CPU dependencies and additional models. The `[cutout]` modes use wheels available for Linux x64/ARM64, Windows x64 and Apple silicon macOS. On Intel Macs, use the basic face-crop mode from the demo. [Command guide](docs/usage.md)
+Open `solocrop-demo/review.html` to compare the six-person photo with the seated person's crop. The first run downloads and verifies about 49 MiB of models. Later runs reuse the local cache.
+
+### 3. Crop your album
+
+Put the source photos in `album/`. Put two clear portraits of **one person** in `refs/`. Add one or two full-body shots from the same event if available. Run from the folder containing both directories.
+
+```sh
+solocrop -i album -r refs -bR -o picks
+```
+
+`-b` combines face and body matching. `-R` adds a local review page. SoloCrop reads JPEG, PNG and static WebP files directly inside `album/` and writes matched PNGs to `picks/`. It leaves originals and existing outputs untouched. The first `-b` run downloads extra models. [More examples](docs/usage.md)
+
+<details>
+<summary>See a real batch with two references and three photos</summary>
+
+One command found the same person in [a close-up](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama1.jpg) and [a group photo](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama_and_biden.jpg). It skipped the six-person demo because the target was absent. [Try it with the same files](docs/usage.md#try-the-same-command-on-three-photos)
+
+| Close-up | Group photo |
+| :---: | :---: |
+| <img src="docs/gallery/cross-photo/portrait.png" alt="Crop from a separate close-up" width="400"> | <img src="docs/gallery/cross-photo/group.png" alt="Crop including the raised arm, with bystanders masked" width="220"> |
+
+These are the original PNG outputs. A bystander’s hand remains at the waist in the second crop.
+
+</details>
 
 ## Review a batch
 
-For the demo, open `solocrop-demo/review.html`. For your own album, open `picks/review.html` to compare originals and crops side by side. Uncheck Saved to focus on skipped photos and errors with their reasons. Click a photo to open it at full size. The page contains absolute local paths, so moving photos can break links. Repeat runs create new files such as `review-2.html`.
+Open `picks/review.html` and uncheck **Saved** to focus on skipped photos and errors. Select a photo to see it at full size. The report uses absolute local paths, so moving files can break its links. Repeat runs create `review-2.html`, `review-3.html` and so on.
 
-## Transparent cutouts
+## Crop modes
 
-Add `--cutout` to match the target face, remove the background with Mask R-CNN, and save a transparent PNG. The example below comes from the six-person photo. Parts hidden behind someone else remain missing.
+Choose one mode per run. Use a new output folder to compare settings. All modes keep the visible part of the subject when possible. Hidden limbs cannot be recovered.
 
-![Standing subject from the six-person photo on a transparent background](docs/gallery/six/cutout/standing.png)
+| Goal | Command | Output |
+| --- | --- | --- |
+| Quick face match | `solocrop -i album -r refs` | Rectangular crop in the original format |
+| Face and body match | `solocrop -i album -r refs -b` | PNG, transparent background for a body-only match |
+| Keep the scene | `solocrop -i album -r refs -g` | PNG with detected bystanders masked |
+| Remove the background | `solocrop -i album -r refs -c` | Transparent PNG of the selected person |
 
-To use the shorter `solocrop` command for repeat runs, install the tool with its CPU dependencies. If your terminal cannot find `solocrop`, run `uv tool update-shell` and reopen the terminal. [Installation steps](docs/usage.md#set-up-your-terminal)
+### Transparent cutouts
 
-```sh
-uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]"
-```
+Try `solocrop -dc -o demo-cutout`. Mask R-CNN removes the background and saves `demo-cutout/group.jpg.png`. The first use downloads about 177 MiB of segmentation weights.
 
-```sh
-solocrop --demo --cutout -o demo-cutout
-```
+### Group photos
 
-This saves the seated person's cutout to `demo-cutout/group.jpg.png`. The first cutout downloads about 177 MiB of additional Mask R-CNN weights, which can be reused offline. To cut out the same person across your own album, put two or more clear portraits of that person in `reference-photos/` and run the following command.
+Use `-g` with clear face portraits to keep the surroundings. Overlapping people can leave transparent gaps. A missed detection can leave part of another person visible. Both outputs below show the standing subject from the demo photo.
 
-```sh
-solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
-```
-
-### Group crops with the scene intact
-
-Put two clear portraits of the same person in `reference-photos/` and your group photos in `album/`. Install the `cutout` extra above, then run the command below.
-
-```sh
-solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
-```
-
-Open the PNGs in `picks/`. SoloCrop frames the union of the target silhouette and the available body detection, keeps the surrounding scene, and makes detected bystander pixels transparent. Overlapping people can leave transparent gaps, and missed detections can leave parts of a bystander visible.
-
-![Group-crop output for the standing subject in the six-person photo](docs/gallery/six/group/standing.png)
-
-### Match people by face and body appearance
-
-Put two clear face portraits of the same person in `reference-photos/` and add full-body photos if available. Install the `cutout` extra above, then use the benchmarked mode to crop your album.
-
-```sh
-solocrop "./album" -r "./reference-photos" --reid -o "./picks"
-```
+| `-c` · Transparent cutout | `-g` · Keep the scene |
+| :---: | :---: |
+| ![Standing subject on transparent background](docs/gallery/six/cutout/standing.png) | ![Standing subject with the scene intact](docs/gallery/six/group/standing.png) |
 
 ## CLI options
 
-| Argument | Default | Purpose |
-| --- | --- | --- |
-| `folder` | Required for your own photos | Album directory |
-| `-r, --reference` | Required for your own photos | One photo or a folder of photos of the target. May be repeated. |
-| `--review` | Off | Create a local HTML review page in the output folder |
-| `--demo` | Off | Crop the six-person photo bundled with the tool |
-| `-o, --output` | `<folder>/solocrop-output` or `./solocrop-demo` | Output directory |
-| `--padding` | `0.04` | Requested margin on each side |
-| `--threshold` | `0.52` | Maximum face distance. Lower values are stricter. |
-| `--reid` | Off | Match faces and body appearance, then save a PNG |
-| `--group-crop` | Off | Keep the scene and mask detected bystanders in a PNG |
-| `--cutout` | Off | Save a transparent PNG |
-| `--model-dir` | `~/.solocrop/models` | Model cache directory |
+Run `solocrop` or `solocrop -h` for help. Combine switches such as `-bR`. Existing commands like `solocrop album --reference refs --reid --review` still work.
+
+| Option | Purpose |
+| --- | --- |
+| `-i, --input` | Photo folder. A positional path also works. |
+| `-r, --reference` | One photo or a folder of the same person's photos. Repeat for multiple files. |
+| `-o, --output` | Output folder. Defaults to `album/solocrop-output` for `-i album` and `./solocrop-demo` for `-d`. |
+| `-b, --reid` | Match face and body appearance. |
+| `-g, --group-crop` | Keep the scene and mask bystanders. |
+| `-c, --cutout` | Remove the background. |
+| `-R, --review` | Create an HTML review page. |
+| `-d, --demo` | Use the bundled photo and reference. |
+| `-p, --padding` | Margin per side from `0` to `1`. Default `0.04`. |
+| `-t, --threshold` | Face distance limit. Lower is stricter. Default `0.52`. |
+| `-m, --model-dir` | Model cache. Default `~/.solocrop/models`. |
+| `-V, --version` | Print the installed version. |
+| `-h, --help` | Show options and examples. |
 
 ## Benchmarks
 
-All **13 acceptance checks** met the **80%** threshold using the current `--reid` mode. The table shows successful crops when the target was present and correct skips when the target was absent.
+SoloCrop v0.8.0 passed **all 23 checks** across 650 trials in `-b` mode. Each rate must reach 80% independently. The lowest was **91.2%**. A missed match counts as a failure when the target is present.
 
 <!-- benchmark-table:start -->
-| Benchmark | Target present | Target absent |
+| Benchmark | Target present · success | Target absent · correct skip |
 | --- | ---: | ---: |
-| DeepFace group photos, two references | **4/5 (80.0%)** | 5/5 (100.0%) |
-| face_recognition group photos, two references | **4/4 (100.0%)** | 4/4 (100.0%) |
-| Penn-Fudan, development split | **34/36 (94.4%)** | — |
-| Penn-Fudan, second split | **45/48 (93.8%)** | — |
-| Penn-Fudan, additional split | **39/46 (84.8%)** | — |
-| DAVIS 2017, face portraits | **31/37 (83.8%)** | 27/27 (100.0%) |
-| DAVIS 2017, with body portraits | **32/37 (86.5%)** | 23/27 (85.2%) |
-| DAVIS 2017, separate sequences with body portraits | **20/24 (83.3%)** | 14/16 (87.5%) |
+| DeepFace groups · 2 portraits | **5/5 (100.0%)** | 5/5 (100.0%) |
+| face_recognition groups · 2 portraits | **4/4 (100.0%)** | 4/4 (100.0%) |
+| DeepFace groups · 1 portrait | **5/5 (100.0%)** | 5/5 (100.0%) |
+| face_recognition groups · 1 portrait | **4/4 (100.0%)** | 4/4 (100.0%) |
+| Penn-Fudan · development | **35/36 (97.2%)** | — |
+| Penn-Fudan · second split | **47/48 (97.9%)** | — |
+| Penn-Fudan · additional split | **42/46 (91.3%)** | — |
+| DAVIS · portraits | **34/37 (91.9%)** | 27/27 (100.0%) |
+| DAVIS · portraits + body shots | **35/37 (94.6%)** | 27/27 (100.0%) |
+| DAVIS · 4 other clips | **22/24 (91.7%)** | 16/16 (100.0%) |
+| DAVIS · 17 motion clips | **62/68 (91.2%)** | 68/68 (100.0%) |
+| MOT17-02 · street scene | **36/36 (100.0%)** | 32/32 (100.0%) |
+| MOT17-09 · second street scene | **56/56 (100.0%)** | 53/56 (94.6%) |
 <!-- benchmark-table:end -->
 
-Penn-Fudan uses crops from the same source photo as the reference. DAVIS uses references from different frames, and its cases informed development. The pixel tests require at least 90% of the target pixels, at most 10% other labelled foreground in the output, and body-box IoU of at least 0.50. The group-photo tests check framing and whether the intended face stays visible while the annotated bystanders are excluded. [Method and reproduction commands](docs/reid-study.md) · [Per-case results](benchmarks/reid/) · [Model comparison](docs/model-study.md)
+**How to read the results**
 
-<details>
-<summary>Dataset revisions and acceptance check</summary>
+- **Group photos** use separate portraits. Success requires keeping the target face, excluding the annotated bystander faces and meeting the framing criteria. The same nine cases from seven photos are tested twice.
+- **Penn-Fudan** uses a crop of the same image as its reference. **DAVIS** uses separate video frames. Both require at least 90% target retention, at most 10% other labelled foreground and box IoU of at least 0.50.
+- **MOT17** uses two other frames per person. It tests the location of the crop against pedestrian boxes. It cannot measure pixel-level isolation.
 
-Use these dataset revisions with the evaluation commands above.
-
-```sh
-git clone https://github.com/ageitgey/face_recognition.git face-fixtures
-git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
-git clone https://github.com/swallan/PennFudanPed.git pedestrian-fixtures
-git -C pedestrian-fixtures checkout ec1d4583fb436b14e2062587c8b28a5018668a5e
-git clone https://github.com/serengil/deepface.git deepface-fixtures
-git -C deepface-fixtures checkout 632617bfae55a9cc4d100bfbb9535249954d57a8
-```
-
-Download the DAVIS 2017 480p validation set. After rerunning the benchmarks, substitute your results directory in the command below. [DAVIS dataset](https://davischallenge.org/davis2017/code.html)
-
-```sh
-python benchmarks/check_reid.py benchmarks/reid
-```
-
-</details>
+Video frames are correlated, and most sets informed development. Performance can drop with new outfits, heavy occlusion or similar-looking people. [Scoring and reproduction](docs/reid-study.md) · [Per-trial CSVs](benchmarks/reid/) · [Earlier model comparisons](docs/model-study.md#english)
 
 ---
 

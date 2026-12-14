@@ -1,0 +1,137 @@
+photo,reference,present,reference_count,crop,iou,visible_box_coverage,skip_reason
+img4.jpg,Jolie,1,1,correct,0.8515,0.953,
+img4.jpg,Jolie,1,2,correct,0.8515,0.953,
+img4.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img4.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img5.jpg,Jolie,1,1,correct,0.9324,0.9788,
+img5.jpg,Jolie,1,2,correct,0.9324,0.9788,
+img5.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img5.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img6.jpg,Jolie,1,1,correct,1.0,1.0,
+img6.jpg,Jolie,1,2,correct,1.0,1.0,
+img6.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img6.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img7.jpg,Jolie,1,1,correct,0.9645,1.0,
+img7.jpg,Jolie,1,2,correct,0.9645,1.0,
+img7.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img7.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img10.jpg,Jolie,1,1,correct,0.9748,1.0,
+img10.jpg,Jolie,1,2,correct,0.9748,1.0,
+img10.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img10.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img11.jpg,Jolie,1,1,correct,0.98,1.0,
+img11.jpg,Jolie,1,2,correct,0.98,1.0,
+img11.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img11.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img53.jpg,Aniston,1,1,correct,0.8739,0.8897,
+img53.jpg,Aniston,1,2,correct,0.8739,0.8897,
+img53.jpg,Johansson,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img53.jpg,Johansson,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img54.jpg,Aniston,1,1,correct,0.9234,0.9924,
+img54.jpg,Aniston,1,2,correct,0.9234,0.9924,
+img54.jpg,Johansson,0,1,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img54.jpg,Johansson,0,2,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img55.jpg,Aniston,1,1,correct,0.8468,1.0,
+img55.jpg,Aniston,1,2,correct,0.8468,1.0,
+img55.jpg,Johansson,0,1,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img55.jpg,Johansson,0,2,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img56.jpg,Aniston,1,1,correct,0.9488,0.9861,
+img56.jpg,Aniston,1,2,correct,0.9488,0.9861,
+img56.jpg,Johansson,0,1,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img56.jpg,Johansson,0,2,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img47.jpg,Johansson,1,1,correct,0.96,1.0,
+img47.jpg,Johansson,1,2,correct,0.96,1.0,
+img47.jpg,Zuckerberg,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img47.jpg,Zuckerberg,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img48.jpg,Johansson,1,1,correct,0.98,1.0,
+img48.jpg,Johansson,1,2,correct,0.98,1.0,
+img48.jpg,Zuckerberg,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img48.jpg,Zuckerberg,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img49.jpg,Johansson,1,1,correct,0.9329,0.9985,
+img49.jpg,Johansson,1,2,correct,0.9329,0.9985,
+img49.jpg,Zuckerberg,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img49.jpg,Zuckerberg,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img50.jpg,Johansson,1,1,correct,0.99,1.0,
+img50.jpg,Johansson,1,2,correct,0.99,1.0,
+img50.jpg,Zuckerberg,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img50.jpg,Zuckerberg,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img51.jpg,Johansson,1,1,correct,0.5586,1.0,
+img51.jpg,Johansson,1,2,correct,0.5586,1.0,
+img51.jpg,Zuckerberg,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img51.jpg,Zuckerberg,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img15.jpg,Zuckerberg,1,1,correct,0.9007,1.0,
+img15.jpg,Zuckerberg,1,2,correct,0.9007,1.0,
+img15.jpg,Musk,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img15.jpg,Musk,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img57.jpg,Zuckerberg,1,1,correct,0.9046,1.0,
+img57.jpg,Zuckerberg,1,2,correct,0.9046,1.0,
+img57.jpg,Musk,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img57.jpg,Musk,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img58.jpg,Zuckerberg,1,1,correct,0.9024,1.0,
+img58.jpg,Zuckerberg,1,2,correct,0.9024,1.0,
+img58.jpg,Musk,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img58.jpg,Musk,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img67.jpg,Musk,1,1,correct,0.8906,1.0,
+img67.jpg,Musk,1,2,correct,0.8906,1.0,
+img67.jpg,Damon,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img67.jpg,Damon,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img31.jpg,Damon,1,1,correct,0.802,0.828,
+img31.jpg,Damon,1,2,correct,0.802,0.828,
+img31.jpg,DiCaprio,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img31.jpg,DiCaprio,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img32.jpg,Damon,1,1,correct,1.0,1.0,
+img32.jpg,Damon,1,2,correct,1.0,1.0,
+img32.jpg,DiCaprio,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img32.jpg,DiCaprio,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img33.jpg,Damon,1,1,correct,0.97,1.0,
+img33.jpg,Damon,1,2,correct,0.97,1.0,
+img33.jpg,DiCaprio,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img33.jpg,DiCaprio,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img36.jpg,DiCaprio,1,1,correct,0.7929,1.0,
+img36.jpg,DiCaprio,1,2,correct,0.7929,1.0,
+img36.jpg,Clooney,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img36.jpg,Clooney,0,2,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img37.jpg,DiCaprio,1,1,correct,0.8949,0.8949,
+img37.jpg,DiCaprio,1,2,correct,0.8949,0.8949,
+img37.jpg,Clooney,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img37.jpg,Clooney,0,2,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img40.jpg,Clooney,1,1,correct,0.8991,0.9279,
+img40.jpg,Clooney,1,2,correct,0.8991,0.9279,
+img40.jpg,Perry,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img40.jpg,Perry,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img41.jpg,Clooney,1,1,correct,0.9491,1.0,
+img41.jpg,Clooney,1,2,correct,0.9491,1.0,
+img41.jpg,Perry,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img41.jpg,Perry,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img44.jpg,Perry,1,1,correct,0.99,1.0,
+img44.jpg,Perry,1,2,correct,0.99,1.0,
+img44.jpg,Dorsey,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img44.jpg,Dorsey,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img45.jpg,Perry,1,1,correct,0.98,1.0,
+img45.jpg,Perry,1,2,correct,0.98,1.0,
+img45.jpg,Dorsey,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img45.jpg,Dorsey,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img46.jpg,Perry,1,1,correct,0.92,1.0,
+img46.jpg,Perry,1,2,correct,0.92,1.0,
+img46.jpg,Dorsey,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img46.jpg,Dorsey,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img59.jpg,Dorsey,1,1,correct,0.8248,1.0,
+img59.jpg,Dorsey,1,2,correct,0.8248,1.0,
+img59.jpg,Jolie,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img59.jpg,Jolie,0,2,skip,,,No confident person match / 找不到可信的人物配對
+img61.jpg,Dorsey,1,1,correct,0.8471,1.0,
+img61.jpg,Dorsey,1,2,correct,0.8471,1.0,
+img61.jpg,Jolie,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img61.jpg,Jolie,0,2,skip,,,Body match conflicts with face / 全身外觀比對與臉孔比對結果不符
+img62.jpg,Dorsey,1,1,correct,0.7002,1.0,
+img62.jpg,Dorsey,1,2,correct,0.7002,1.0,
+img62.jpg,Jolie,0,1,skip,,,No confident person match / 找不到可信的人物配對
+img62.jpg,Jolie,0,2,skip,,,No confident person match / 找不到可信的人物配對
+couple.jpg,Jolie,1,1,correct,0.8074,1.0,
+couple.jpg,Jolie,1,2,correct,0.8074,1.0,
+couple.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+couple.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對
+selfie-many-people.jpg,Jolie,1,1,correct,0.8147,1.0,
+selfie-many-people.jpg,Jolie,1,2,correct,0.8147,1.0,
+selfie-many-people.jpg,Aniston,0,1,skip,,,No confident person match / 找不到可信的人物配對
+selfie-many-people.jpg,Aniston,0,2,skip,,,No confident person match / 找不到可信的人物配對

@@ -30,7 +30,25 @@ FRAMES = {
 }
 
 
-HOLDOUT_PEOPLE = {"breakdance": (1,), "judo": (1, 2), "loading": (1, 3), "parkour": (1,)}
+# Keep the published frame IDs identical on the full dataset and sparse copies.
+# Each row contains identities, reference frame IDs and evaluation frame IDs.
+HOLDOUT = {
+    "breakdance": ((1,), (0, 80), (16, 32, 48, 64)),
+    "judo": ((1, 2), (0, 32), (4, 12, 16, 24)),
+    "loading": ((1, 3), (0, 48), (8, 16, 28, 36)),
+    "parkour": ((1,), (0, 96), (16, 36, 56, 76)),
+}
+
+# One person per clip in the additional DAVIS 2017 training sequences.
+# The two endpoint frames provide references. Each tuple is (object ID, last frame).
+MOTION = {
+    "boxing-fisheye": (1, 86), "breakdance-flare": (1, 70), "color-run": (3, 83),
+    "crossing": (2, 51), "dance-jump": (1, 59), "dancing": (2, 61),
+    "disc-jockey": (1, 75), "hike": (1, 79), "hockey": (1, 74),
+    "lady-running": (1, 64), "lindy-hop": (2, 72), "lucia": (1, 69),
+    "rollerblade": (1, 34), "stroller": (1, 90), "swing": (1, 59),
+    "tennis": (1, 69), "walking": (1, 71),
+}
 
 
 def body_portrait(photos, labels, sequence, frame, person):
@@ -41,15 +59,21 @@ def body_portrait(photos, labels, sequence, frame, person):
     return read_image(photos / sequence / f"{frame:05d}.jpg").crop(bounds)
 
 
-def holdout_cases(labels):
+def holdout_cases(labels, *, motion=False):
     profiles, frames = {}, {}
-    for sequence, identities in HOLDOUT_PEOPLE.items():
-        numbers = sorted(int(file.stem) for file in (labels / sequence).glob("*.png"))
-        if len(numbers) < 6:
-            raise ValueError(f"Missing labelled frames for {sequence}")
+    cases = HOLDOUT
+    if motion:
+        cases = {
+            name: ((person,), (0, last), tuple(last * i // 5 for i in range(1, 5)))
+            for name, (person, last) in MOTION.items()
+        }
+    for sequence, (identities, examples, scoring) in cases.items():
+        for frame in (*examples, *scoring):
+            if not (labels / sequence / f"{frame:05d}.png").is_file():
+                raise ValueError(f"Missing annotation for {sequence} frame {frame}")
         for person in identities:
-            profiles[sequence, person] = [(numbers[0], None), (numbers[-1], None)]
-        frames[sequence] = tuple(numbers[(len(numbers)-1) * index // 5] for index in range(1, 5))
+            profiles[sequence, person] = [(frame, None) for frame in examples]
+        frames[sequence] = scoring
     return profiles, frames
 
 
@@ -58,13 +82,15 @@ def portrait(path, box):
     return crop.resize((crop.width * 2, crop.height * 2), Image.Resampling.LANCZOS)
 
 
-def evaluate(folder, model_dir, group_crop=False, reid=False, body_references=False, holdout=False):
+def evaluate(folder, model_dir, group_crop=False, reid=False, body_references=False, holdout=False, motion=False):
     detector = Detector(prepare(model_dir, include_body=group_crop or reid))
     segmenter = Segmenter(model_dir)
     photos = folder / "JPEGImages" / "480p"
     labels = folder / "Annotations" / "480p"
+    if motion and (folder / "Train_Annotated").is_dir():
+        photos, labels = folder / "Train", folder / "Train_Annotated"
     matcher = AppearanceMatcher(model_dir) if reid else None
-    profiles, frames_by_sequence = holdout_cases(labels) if holdout else (PROFILES, FRAMES)
+    profiles, frames_by_sequence = holdout_cases(labels, motion=motion) if holdout or motion else (PROFILES, FRAMES)
     references = {}
     for (sequence, person), examples in profiles.items():
         portraits = [portrait(photos / sequence / f"{frame:05d}.jpg", box)
@@ -72,7 +98,7 @@ def evaluate(folder, model_dir, group_crop=False, reid=False, body_references=Fa
         if matcher is None:
             references[sequence, person] = ReferenceSet(tuple(detector.reference(image) for image in portraits))
             continue
-        if body_references or holdout:
+        if body_references or holdout or motion:
             # Use labels only to prepare reference photos from other frames.
             portraits.extend(body_portrait(photos, labels, sequence, frame, person) for frame, _ in examples)
         usable = []
@@ -82,9 +108,13 @@ def evaluate(folder, model_dir, group_crop=False, reid=False, body_references=Fa
             except UnusableReference:
                 continue
         references[sequence, person] = tuple(usable)
-    for sequence, frames in frames_by_sequence.items():
+    for position, (sequence, frames) in enumerate(frames_by_sequence.items()):
         targets = [key for key in references if key[0] == sequence]
-        absent = next(key for key in references if key[0] != sequence)
+        if motion:
+            # Rotate the negative identity so each profile also gets four absence trials.
+            absent = tuple(references)[(position + 1) % len(references)]
+        else:
+            absent = next(key for key in references if key[0] != sequence)
         for frame in frames:
             image = read_image(photos / sequence / f"{frame:05d}.jpg")
             with Image.open(labels / sequence / f"{frame:05d}.png") as mask:
@@ -133,13 +163,16 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--group-crop", action="store_true")
     modes.add_argument("--reid", action="store_true")
-    parser.add_argument("--body-references", action="store_true",
+    cases = parser.add_mutually_exclusive_group()
+    cases.add_argument("--body-references", action="store_true",
                         help="Supply body crops from the reference frames alongside the original headshots")
-    parser.add_argument("--holdout", action="store_true", help="Score additional sequences with independent body references")
+    cases.add_argument("--holdout", action="store_true", help="Score additional sequences with independent body references")
+    cases.add_argument("--motion", action="store_true", help="Score 17 DAVIS training clips with two body references")
     args = parser.parse_args()
-    if (args.body_references or args.holdout) and not args.reid:
-        parser.error("--body-references and --holdout require --reid")
+    if (args.body_references or args.holdout or args.motion) and not args.reid:
+        parser.error("--body-references, --holdout and --motion require --reid")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["sequence", "frame", "reference_sequence", "instance", "present", "result",
                      "target_retention", "labelled_bystander_fraction", "body_iou", "skip_reason"])
-    writer.writerows(evaluate(args.folder, args.model_dir, args.group_crop, args.reid, args.body_references, args.holdout))
+    writer.writerows(evaluate(args.folder, args.model_dir, args.group_crop, args.reid,
+                               args.body_references, args.holdout, args.motion))

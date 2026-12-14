@@ -1,145 +1,146 @@
 # SoloCrop 指令教學
 
-[English](usage.md) · [繁體中文](usage.zh-Hant.md) · [專案 README](../README.zh-Hant.md)
+[English](usage.md) · [繁體中文](usage.zh-Hant.md) · [專案說明](../README.zh-Hant.md)
 
-先用內附的六人合照試跑，再把相同指令套用到自己的相簿。
+先試用內附的六人合照，再換成自己的相簿和幾張目標人物的參考照。
 
-## 準備終端機
+## 設定終端機
 
-1. 安裝 uv。在 macOS 或 Linux 開啟終端機，在 Windows 開啟 PowerShell，然後前往想存放裁圖的資料夾。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
+1. [安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)。在 macOS 或 Linux 開啟終端機，Windows 則開啟 PowerShell。切換到你想使用的工作資料夾。
+2. 選擇下方其中一種安裝方式。完整版支援在 Linux x64/ARM64、Windows x64 和 Apple 晶片 Mac 上執行所有範例。Intel Mac 可安裝基本版。
+3. 輸入 `solocrop -V` 確認版本，輸入 `solocrop -h` 查看選項。如果找不到指令，請執行 `uv tool update-shell`，然後重新開啟終端機。
 
-2. 安裝 SoloCrop 以執行以下例子。uv 會準備 Python 環境和 `solocrop` 指令。
+### 完整版安裝
 
-   ```sh
-   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl"
-   ```
+```sh
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl[cutout]"
+```
 
-3. 確認指令能顯示說明。如果終端機找不到 `solocrop`，執行 `uv tool update-shell`，重新開啟終端機再試一次。
+### 基本版安裝
 
-   ```sh
-   solocrop --help
-   ```
+如只需矩形人臉裁切和本機核對頁，可選擇較小的基本版。用到 `-b`、`-g` 或 `-c` 的範例需要完整版。
 
-## 例子一 · 裁切內附相片
+```sh
+uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl"
+```
 
-1. 用 `--demo` 裁出內附六人合照中的坐姿人物，以 `-o` 指定輸出資料夾。
+## 1. 無須準備檔案，直接試用
 
-   ```sh
-   solocrop --demo -o picks-seated
-   ```
+用 `-d` 執行示範，並用 `-R` 產生本機核對頁。兩個開關可合併輸入。
 
-   第一次裁切會下載約 49 MiB 的模型並核對檔案校驗碼。之後可用已快取的模型離線執行。
+```sh
+solocrop -dR
+```
 
-2. 確認終端機顯示以下摘要。
+首次執行會下載約 49 MiB 的模型並驗證檔案雜湊值。如果輸出資料夾原本是空的，你會看到以下最後一行。
 
-   ```text
-   Saved 1, skipped 0, errors 0 / 已輸出 1 張，略過 0 張，錯誤 0 張
-   ```
+```text
+Saved 1, skipped 0, errors 0 / 已輸出 1 張，略過 0 張，錯誤 0 張
+```
 
-3. 開啟 `picks-seated/group.jpg`，跟原圖比較。SoloCrop 會保留原圖，並以相同檔名將裁圖寫入輸出資料夾。[原圖](gallery/six/album/group.jpg) · [預期裁圖](gallery/six/left/group.jpg)
+開啟 `solocrop-demo/review.html`，即可比較[原圖](gallery/six/album/group.jpg)和儲存為 `solocrop-demo/group.jpg` 的[坐著的人物裁圖](gallery/six/left/group.jpg)。想在另一個資料夾再試一次，可執行 `solocrop -dR -o second-demo`。
 
-## 例子二 · 改選另一位人物
+## 2. 在同一張合照選另一個人
 
-1. 將 `group.jpg` 下載至名為 `gallery-album` 的資料夾，並將 `standing.png` 存在該資料夾旁。用 `-r` 指定站姿人物的參考照，再用 `-o` 指定新的輸出資料夾。[下載 group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/album/group.jpg) · [下載 standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/standing.png)
+建立 `gallery-album/`，將 [group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.8.0/docs/gallery/six/album/group.jpg) 存入其中。把 [standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.8.0/docs/gallery/six/standing.png) 存在資料夾旁邊。用 `-i` 指定相簿、`-r` 指定新參考照、`-o` 指定輸出資料夾。
 
-   ```sh
-   solocrop gallery-album -r standing.png -o picks-standing
-   ```
+```sh
+solocrop -i gallery-album -r standing.png -o picks-standing
+```
 
-2. 開啟 `picks-standing/group.jpg`，並與 `picks-seated/group.jpg` 比較。每位人物各跑一次，即可分別輸出。[站著的人物預期裁圖](gallery/six/standing/group.jpg)
+將 `picks-standing/group.jpg` 與[預期結果](gallery/six/standing/group.jpg)比較。要分別裁出多個人，請每人各執行一次，每次選用不同的輸出資料夾。
 
-## 例子三 · 處理自己的相簿
+## 3. 從整個相簿裁出同一人
 
-1. 建立名為 `My Photos` 的資料夾，放入幾張 JPEG、PNG 或靜態 WebP 相片。另將一張名為 `reference.jpg` 的參考照放在 `My Photos` 旁，選一張只有一個清楚臉孔的相片。
+1. 把 JPEG、PNG 或靜態 WebP 相片複製到 `album/`。SoloCrop 只讀取該資料夾第一層的檔案。
+2. 另建 `refs/`，只放**同一人**的參考照。先選正面和稍微側面的臉部近照。使用 `-b` 時，可再加入一至兩張穿著當天服裝的全身照。
+3. 在終端機進入 `album/` 和 `refs/` 的上層資料夾。檔案結構可參考下方範例。
 
-   ```text
-   目前資料夾/
-   ├── My Photos/
-   │   ├── trip-01.jpg
-   │   └── trip-02.png
-   └── reference.jpg
-   ```
+```text
+.
+├── album/
+│   ├── trip-01.jpg
+│   └── trip-02.png
+└── refs/
+    ├── front.jpg
+    ├── side.jpg
+    └── outfit.jpg
+```
 
-2. 執行下方指令。如果用了不同路徑，就替換引號內的名稱。引號會讓 `My Photos` 這類含空格的路徑成為一個參數。SoloCrop 掃描直接放在該資料夾內的檔案。
+執行臉孔和全身比對，並產生核對頁。
 
-   ```sh
-   solocrop "My Photos" -r "reference.jpg" -o "My Picks"
-   ```
+```sh
+solocrop -i album -r refs -bR -o picks
+```
 
-3. 到 `My Picks/` 找裁圖。例如 `trip-01.jpg` 成功比對並裁切時，結果會儲存在 `My Picks/trip-01.jpg`。每行 `Skipped` 或 `Error` 都會列出檔名與原因。
+開啟 `picks/review.html`。若第一張相片成功配對，裁圖會儲存為 `picks/trip-01.jpg.png`。保留原副檔名可避免 `trip-01.jpg` 和 `trip-01.png` 輸出時撞名。取消勾選「**已輸出**」即可查看略過和出錯的檔案。核對頁使用本機絕對路徑，建議在移動相簿之前查看。
 
-4. 若想用預設輸出位置，省略 `-o`。下方指令會將裁圖寫入 `My Photos/solocrop-output/`。
+換了衣服後仍可透過臉孔配對。全身比對最適合同一場活動。若只提供臉部近照，`-b` 就沒有服裝樣本可供比較。如果目標被遮擋或幾位人物外觀相似，工具可能略過相片或選錯人。分享前請核對結果。
 
-   ```sh
-   solocrop "My Photos" -r "reference.jpg"
-   ```
+終端機會顯示進度，例如 `[3/48]`。多張參考照中，像素完全相同的副本只計一次。損壞或無法使用的參考照會被列出及略過。若沒有可用參考照，程式會停止。
 
-## 例子四 · 試試更緊的裁切與更嚴格的比對
+### 用同一條指令試跑三張相片
 
-1. 再跑一次站姿人物示例，去掉額外留白並降低臉孔距離門檻。
+請使用新的資料夾。這次的參考照和相簿相片來自不同照片。下載下列五個檔案，按表格命名及存放。
 
-   ```sh
-   solocrop gallery-album -r standing.png --padding 0 --threshold 0.45 -o picks-strict
-   ```
-
-2. 比較 `picks-strict/group.jpg` 和 `picks-standing/group.jpg`。留白預設為 `0.04`，在空間允許時每邊預留 4%。設成 `0` 會去掉這部分額外留白。臉孔距離門檻預設為 `0.52`，降至 `0.45` 會要求更接近參考照的匹配，可能略過更多照片。
-3. 測試其他設定時，請用 `-o` 指定新的資料夾。如果相同檔名的裁圖已存在，SoloCrop 會略過該檔案。
-
-## 例子五 · 一次比對同一人的多張參考照
-
-1. 準備同一人的幾張相片，例如一張正面和一張略側面的照片。每張只留一個清楚可辨識的臉孔。
-2. 每張參考照各加一個 `-r`。這次輸出到新的資料夾，可以和例子三的結果比較。
-
-   ```sh
-   solocrop "My Photos" -r "front.jpg" -r "angle.jpg" -o "My Picks Multi"
-   ```
-
-3. 若已把參考照集中在 `My References`，可用資料夾路徑代替逐張指定。程式只讀取該資料夾第一層支援的相片。
-
-   ```sh
-   solocrop "My Photos" -r "My References" -o "My Picks Folder"
-   ```
-
-4. 到所選的輸出資料夾檢查裁圖。SoloCrop 會用整組參考照搜尋同一人。若其中一張無法辨識唯一臉孔，終端機會指出該檔案，方便更換後重跑。
-
-## 例子六 · 把指定人物輸出成透明 PNG
-
-1. 先安裝透明去背的選用套件。[透明去背安裝方式](../README.zh-Hant.md#透明去背)
-2. 把 `--cutout` 加到例子五的資料夾用法，另外指定輸出資料夾。
-
-   ```sh
-   solocrop "My Photos" -r "My References" --cutout -o "My Cutouts"
-   ```
-
-3. 在 `My Cutouts` 內查看結果。如果 `trip-01.jpg` 找到匹配人物，輸出為 `trip-01.jpg.png`。這樣相同主檔名的 JPEG 和 PNG 也能分別輸出。
-
-## 查看執行結果
-
-| 訊息 | 如何檢查 |
+| 資料夾 | 儲存以下檔案 |
 | --- | --- |
-| `No matching face` | 換一張同一人物、臉孔更清楚的參考照。相簿裡的相片也需要能偵測到目標臉孔。 |
-| `Expected one reference face` | 使用只有一個臉孔的肖像，或先手動裁切參考照，只留下指定人物的臉。 |
-| `No supported photos found` | 檢查相簿資料夾第一層的檔案。若相片放在子資料夾，先移幾張支援格式的相片到第一層。 |
-| `Output already exists` | 查看既有裁圖，或改用新的 `-o` 資料夾重跑以比較結果。 |
-
-執行 `solocrop --help` 可查看所有參數。[CLI 選項](../README.zh-Hant.md#cli-選項)
-
-## 保留合照中的場景
-
-1. 將同一人的兩張或以上單人照放入 `reference-photos/`，把合照放入 `album/`。
-2. 安裝例子六的 CPU 套件後，執行下方指令。
-3. 打開 `picks/` 裡的 PNG。透明區域是被移除的旁人，背景仍然可見。若一組參考照中有相片偵測到零張或多張臉孔，CLI 會列出檔名並繼續使用其餘可用人像；所有參考照都無法使用時會停止。
+| `refs/` | [front.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/obama.jpg) · [side.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/obama2.jpg) |
+| `album/` | [trip-01.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama1.jpg) · [trip-02.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama_and_biden.jpg) · [group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.8.0/docs/gallery/six/album/group.jpg) |
 
 ```sh
-solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
+solocrop -i album -r refs -bR -o picks
 ```
 
-## 用全身參考照補足臉孔比對
+```text
+Saved 2, skipped 1, errors 0 / 已輸出 2 張，略過 1 張，錯誤 0 張
+```
 
-`--reid` 會用臉孔辨認目標，並在臉孔證據不足時，用 OSNet 比較人物外觀。準備一張清楚的臉部近照，再加一至兩張同一人的可見全身照。全身外觀比對會比較原圖與去背景後的 OSNet 特徵，也會檢查上下倒轉的外觀和人物遮罩內的顏色。此方法最適合同一場活動中衣著相近的照片。靠全身外觀選出的裁切圖會使用透明背景。
+開啟 `picks/review.html`，比較[近照裁圖](gallery/cross-photo/portrait.png)和[保留舉高手臂的裁圖](gallery/cross-photo/group.png)。六人合照中沒有目標人物，程式應略過該圖。第二張 PNG 在遮去旁人的位置留下透明空隙，人物腰旁仍看得到另一人的手，說明局部遮擋仍可能留下旁人的一小部分。[相片來源](https://github.com/ageitgey/face_recognition/tree/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples) · [來源專案授權](gallery/cross-photo/face_recognition-LICENSE.txt)
 
-安裝例子六的 CPU 套件後，執行下方指令。輸出的 PNG 會用人物遮罩移除偵測到的旁人。有兩張臉部近照且第一個模型未能配對時，第二個臉孔模型會檢查旋轉後的影像。SoloCrop 會下載並校驗 OSNet 權重（約 8 MiB），並在用到 SFace 時下載其權重（約 37 MiB）。
+## 4. 逐張指定參考照，或使用含空格的路徑
+
+使用基本版時，每張參考照都應只有一張清晰臉孔。每加一張參考照就多用一次 `-r`。省略 `-o` 時，裁圖會存到 `album/solocrop-output/`。
 
 ```sh
-solocrop "./album" -r "./reference-photos" --reid -o "./picks"
+solocrop -i album -r refs/front.jpg -r refs/side.jpg
 ```
+
+如果把輸入資料夾命名為 `My Photos`，請用引號包住路徑。預設模式會以原圖格式儲存矩形裁圖。
+
+```sh
+solocrop -i "My Photos" -r refs/front.jpg -o "My Picks"
+```
+
+## 5. 選擇背景處理方式
+
+使用第 2 步的檔案。`-g` 保留場景並遮去已偵測的旁人，`-c` 則移除背景。兩種模式都需要可偵測的臉孔，請分開執行。
+
+```sh
+solocrop -i gallery-album -r standing.png -gR -o group
+solocrop -i gallery-album -r standing.png -cR -o cutouts
+```
+
+比較 `group/group.jpg.png` 和 `cutouts/group.jpg.png`。人物重疊處可能留下透明空隙。三種 PNG 模式 `-b`、`-g` 和 `-c` 每次只可選一種。
+
+## 6. 調整留白和臉孔比對
+
+重新執行第 2 步，用 `-p 0` 取消額外留白，並用 `-t 0.45` 收緊臉孔比對門檻。比較 `picks-strict/group.jpg` 和首次裁圖。門檻越嚴格，略過的相片可能越多。
+
+```sh
+solocrop -i gallery-album -r standing.png -p 0 -t 0.45 -o picks-strict
+```
+
+`-p` 指每邊的留白比例，預設為 `0.04`。`-t` 預設為 `0.52`，控制主要臉孔模型的距離上限。`-b` 的旋轉臉孔和全身比對另有判定條件。如只想靠臉孔判定，請省略 `-b`。
+
+## 排解問題
+
+| 訊息 | 建議做法 |
+| --- | --- |
+| `沒有相符臉孔` | 換用更清晰的臉部近照，或多加一張其他角度的相片。 |
+| `參考照須有一張可辨識的臉孔` | 把每張參考照裁至只剩一張臉。 |
+| `找不到可信的人物配對` | 加入同一活動的清晰全身照，確認有使用 `-b`。 |
+| `資料夾沒有可處理的相片` | 檢查相簿第一層的檔案及副檔名。 |
+| `輸出檔已存在` | 用 `-o` 指定另一個資料夾。已有裁圖會保留。 |
+
+模型檔案預設快取於 `~/.solocrop/models`，可用 `-m DIR` 更改位置。完整版首次使用 PNG 模式時會下載 Mask R-CNN 權重（約 177 MiB）。`-b` 還會下載 OSNet（約 8 MiB），並按需要下載 SFace（約 37 MiB）。每個模型下載並驗證後即可離線使用。[完整選項](../README.zh-Hant.md#cli-選項)

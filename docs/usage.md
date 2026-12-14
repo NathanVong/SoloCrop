@@ -2,144 +2,145 @@
 
 [English](usage.md) · [繁體中文](usage.zh-Hant.md) · [Project README](../README.md)
 
-Start with the included six-person photo. Then use the same commands with your own album.
+Try the included six-person photo first. Then repeat the same steps with a folder of your photos and a few pictures of the person you want to keep.
 
 ## Set up your terminal
 
-1. Install uv. Then open Terminal on macOS or Linux, or PowerShell on Windows, and go to the folder where you want to save your crops. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+1. [Install uv](https://docs.astral.sh/uv/getting-started/installation/). Open Terminal on macOS or Linux, or PowerShell on Windows. Go to the folder where you want to work.
+2. Choose one install below. The full install supports every example on Linux x64/ARM64, Windows x64 and Apple silicon Macs. Intel Macs can use the basic install.
+3. Run `solocrop -V` to check the version and `solocrop -h` to see the options. If the command is missing, run `uv tool update-shell` and reopen the terminal.
 
-2. Install SoloCrop for the examples below. uv sets up the Python environment and the `solocrop` command.
+### Full install
 
-   ```sh
-   uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl"
-   ```
+```sh
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl[cutout]"
+```
 
-3. Check that the command displays its help. If your terminal cannot find `solocrop`, run `uv tool update-shell`, reopen the terminal and try again.
+### Basic install
 
-   ```sh
-   solocrop --help
-   ```
+For rectangular face crops and local review, use the smaller install. Examples using `-b`, `-g` or `-c` require the full install.
 
-## Example 1 · Crop the included photo
+```sh
+uv tool install --python 3.12 "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl"
+```
 
-1. Use `--demo` to crop the included six-person photo around the seated person. Use `-o` to name the output folder.
+## 1. Try a photo without preparing files
 
-   ```sh
-   solocrop --demo -o picks-seated
-   ```
+Run the demo with `-d` and generate a local review with `-R`. Both switches fit in one argument.
 
-   The first crop run downloads about 49 MiB of models and checks their file hashes. Later runs can use the cached models offline.
+```sh
+solocrop -dR
+```
 
-2. Look for the following summary in the terminal.
+The first run downloads about 49 MiB of models and verifies the file hashes. In an empty output folder, you should see this final line.
 
-   ```text
-   Saved 1, skipped 0, errors 0 / 已輸出 1 張，略過 0 張，錯誤 0 張
-   ```
+```text
+Saved 1, skipped 0, errors 0 / 已輸出 1 張，略過 0 張，錯誤 0 張
+```
 
-3. Open `picks-seated/group.jpg` and compare it with the original. SoloCrop keeps the original photo and writes the crop under the same filename in the output folder. [Original](gallery/six/album/group.jpg) · [Expected crop](gallery/six/left/group.jpg)
+Open `solocrop-demo/review.html`. It compares the [original](gallery/six/album/group.jpg) with the [seated person's crop](gallery/six/left/group.jpg) saved as `solocrop-demo/group.jpg`. Run `solocrop -dR -o second-demo` to try it again in a fresh directory.
 
-## Example 2 · Pick a different person
+## 2. Choose someone else in the group
 
-1. Download `group.jpg` into a folder called `gallery-album` and save `standing.png` next to that folder. Use `-r` for the standing person's reference and `-o` for a new output folder. [Download group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/album/group.jpg) · [Download standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.7.0/docs/gallery/six/standing.png)
+Create `gallery-album/` and save [group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.8.0/docs/gallery/six/album/group.jpg) inside it. Save [standing.png](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.8.0/docs/gallery/six/standing.png) next to the folder. Pass the album with `-i`, the new reference with `-r` and an output directory with `-o`.
 
-   ```sh
-   solocrop gallery-album -r standing.png -o picks-standing
-   ```
+```sh
+solocrop -i gallery-album -r standing.png -o picks-standing
+```
 
-2. Open `picks-standing/group.jpg` and compare it with `picks-seated/group.jpg`. Run once per person to create separate sets of crops. [Expected standing crop](gallery/six/standing/group.jpg)
+Compare `picks-standing/group.jpg` with the [expected result](gallery/six/standing/group.jpg). For several people, run once per person with a different output folder each time.
 
-## Example 3 · Process your own album
+## 3. Match one person across your album
 
-1. Create a folder called `My Photos` and copy in a few JPEG, PNG, or static WebP photos. Put a separate portrait called `reference.jpg` next to `My Photos`. Choose a clear portrait with one visible face.
+1. Copy JPEG, PNG or static WebP files into `album/`. SoloCrop reads only the files directly in that folder.
+2. Make a separate `refs/` folder for **one person**. Start with a front portrait and a slight side view. With `-b`, add one or two full-body shots showing the outfit worn at the event.
+3. Open the parent folder of `album/` and `refs/` in your terminal. Your files might look like this.
 
-   ```text
-   Current folder/
-   ├── My Photos/
-   │   ├── trip-01.jpg
-   │   └── trip-02.png
-   └── reference.jpg
-   ```
+```text
+.
+├── album/
+│   ├── trip-01.jpg
+│   └── trip-02.png
+└── refs/
+    ├── front.jpg
+    ├── side.jpg
+    └── outfit.jpg
+```
 
-2. Run the command below. Change the names in quotes if you used different paths. Quotes keep a path such as `My Photos` together as a single argument. SoloCrop scans the files directly inside that folder.
+Run the face and body matcher with a review page.
 
-   ```sh
-   solocrop "My Photos" -r "reference.jpg" -o "My Picks"
-   ```
+```sh
+solocrop -i album -r refs -bR -o picks
+```
 
-3. Check `My Picks/` for the crops. For example, if `trip-01.jpg` matches and can be cropped, its result appears as `My Picks/trip-01.jpg`. Read each `Skipped` or `Error` line for the filename and reason.
+Open `picks/review.html`. If the first photo matched, the crop is `picks/trip-01.jpg.png`. The original extension prevents `trip-01.jpg` and `trip-01.png` from colliding. Uncheck **Saved** to see skipped files and errors. The page uses absolute paths to local files, so review it before moving the album.
 
-4. To use the default output location instead, omit `-o`. This command writes crops to `My Photos/solocrop-output/`.
+Face matches can work across outfit changes. Body matching works best at the same event. A face-only collection gives `-b` no clothing example to compare against. If the target is hidden or several people look alike, the tool may skip the photo or select the wrong person. Review the results before sharing.
 
-   ```sh
-   solocrop "My Photos" -r "reference.jpg"
-   ```
+The terminal shows progress such as `[3/48]`. Identical copies of a reference count once. SoloCrop reports unreadable or unusable references and continues if at least one is usable.
 
-## Example 4 · Try a tighter crop and stricter match
+### Try the same command on three photos
 
-1. Run the standing-person example again with no extra padding and a lower face distance threshold.
+Use a fresh folder. These reference photos and album photos are different files. Download the five files below and give them the names in the table.
 
-   ```sh
-   solocrop gallery-album -r standing.png --padding 0 --threshold 0.45 -o picks-strict
-   ```
-
-2. Compare `picks-strict/group.jpg` with `picks-standing/group.jpg`. The default padding is `0.04`, which requests a 4% margin per side where space allows. A padding of `0` removes that extra margin. The default face threshold is `0.52`. Lowering it to `0.45` requires a closer match and can skip more photos.
-3. When testing other settings, choose a fresh `-o` folder. SoloCrop skips a file if a crop with that filename is already there.
-
-## Example 5 · Match the same person from several photos
-
-1. Choose a few photos of one person, such as a front view and a slight side view. Use photos with one clear, detectable face each.
-2. Pass one `-r` for each photo. Use a new output folder so you can compare the results with example 3.
-
-   ```sh
-   solocrop "My Photos" -r "front.jpg" -r "angle.jpg" -o "My Picks Multi"
-   ```
-
-3. If your references are together in `My References`, pass the folder path instead. SoloCrop reads supported photos directly inside that folder.
-
-   ```sh
-   solocrop "My Photos" -r "My References" -o "My Picks Folder"
-   ```
-
-4. Open the chosen output folder to review the crops. SoloCrop uses the reference set to find one person. If a reference has no unique detectable face, the terminal names the file so you can replace it and retry.
-
-## Example 6 · Export the selected person as a transparent PNG
-
-1. Install the optional cutout dependencies first. [Cutout installation](../README.md#transparent-cutouts)
-2. Add `--cutout` to the reference-folder command in example 5 and choose a separate output folder.
-
-   ```sh
-   solocrop "My Photos" -r "My References" --cutout -o "My Cutouts"
-   ```
-
-3. Check the outputs in `My Cutouts`. A match in `trip-01.jpg` saves as `trip-01.jpg.png`. Keeping the input extension in the name keeps same-stem JPEG and PNG photos separate.
-
-## Read the result
-
-| Message | What to check |
+| Folder | Save these files |
 | --- | --- |
-| `No matching face` | Try a clearer reference of the same person. The target also needs a detectable face in the album photo. |
-| `Expected one reference face` | Use a portrait with one face, or crop the reference photo around the intended person's face first. |
-| `No supported photos found` | Check the files directly inside the album folder. Move a few supported photos there if they are in subfolders. |
-| `Output already exists` | Look for the existing crop, or rerun with a new `-o` folder to compare results. |
-
-Run `solocrop --help` for the full list of arguments. [CLI options](../README.md#cli-options)
-
-## Keep the scene in a group photo
-
-1. Put two or more solo portraits of the same person in `reference-photos/` and the group photos in `album/`.
-2. Install the CPU dependencies from example 6 and run the command below.
-3. Open the PNGs in `picks/`. Transparent areas show where bystanders were removed. The background stays visible. If a reference set contains a portrait with zero or multiple detected faces, the CLI lists it and continues with the usable portraits. It stops if none are usable.
+| `refs/` | [front.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/obama.jpg) · [side.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/obama2.jpg) |
+| `album/` | [trip-01.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama1.jpg) · [trip-02.jpg](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama_and_biden.jpg) · [group.jpg](https://raw.githubusercontent.com/NathanVong/SoloCrop/v0.8.0/docs/gallery/six/album/group.jpg) |
 
 ```sh
-solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
+solocrop -i album -r refs -bR -o picks
 ```
 
-## Add full-body references alongside face portraits
+```text
+Saved 2, skipped 1, errors 0 / 已輸出 2 張，略過 1 張，錯誤 0 張
+```
 
-`--reid` matches faces and uses OSNet for body appearance when face evidence is insufficient. Supply one clear face portrait and one or two photos that show the same person's visible body. Appearance matching compares OSNet features with and without the background, also checking an upside-down view and the colors inside the person mask. It works best within an event when clothing is similar. A crop selected by body appearance has a transparent background.
+Open `picks/review.html` and compare [the close-up](gallery/cross-photo/portrait.png) and [the crop with a raised arm](gallery/cross-photo/group.png). The six-person photo should be skipped because the target is absent. The second PNG contains transparent gaps where bystanders were masked. The hand at the subject’s waist shows how a small part of someone else can remain. [Photo sources](https://github.com/ageitgey/face_recognition/tree/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples) · [Source repository license](gallery/cross-photo/face_recognition-LICENSE.txt)
 
-With the CPU dependencies from example 6 installed, run the following command. The PNG uses the person mask to remove detected bystanders. When two close-up portraits are available, a second face model can check rotated views if the first face match fails. SoloCrop downloads and verifies the OSNet weights (about 8 MiB) and loads the SFace weights on demand (about 37 MiB).
+## 4. Use individual references or paths with spaces
+
+For the basic install, select portraits with one clear face each. Repeat `-r` for each reference. Without `-o`, crops go into `album/solocrop-output/`.
 
 ```sh
-solocrop "./album" -r "./reference-photos" --reid -o "./picks"
+solocrop -i album -r refs/front.jpg -r refs/side.jpg
 ```
+
+If you name the input folder `My Photos`, keep it in quotes. The default mode saves rectangular crops in their original format.
+
+```sh
+solocrop -i "My Photos" -r refs/front.jpg -o "My Picks"
+```
+
+## 5. Choose the background
+
+Use the files from step 2. `-g` keeps the scene and masks detected bystanders. `-c` removes the background. Both modes require a detectable face. Run them separately.
+
+```sh
+solocrop -i gallery-album -r standing.png -gR -o group
+solocrop -i gallery-album -r standing.png -cR -o cutouts
+```
+
+Compare `group/group.jpg.png` with `cutouts/group.jpg.png`. Overlapping people can leave transparent gaps. The PNG modes `-b`, `-g` and `-c` are mutually exclusive.
+
+## 6. Adjust the crop and face match
+
+Rerun step 2 with `-p 0` for no added padding and `-t 0.45` for a stricter face match. Compare `picks-strict/group.jpg` with your first crop. A stricter threshold can skip more photos.
+
+```sh
+solocrop -i gallery-album -r standing.png -p 0 -t 0.45 -o picks-strict
+```
+
+`-p` is a fraction per side and defaults to `0.04`. `-t` defaults to `0.52` and controls the primary face distance. The rotated face and body checks in `-b` have separate acceptance criteria. For a face-only decision, leave off `-b`.
+
+## Troubleshooting
+
+| Message | What to try |
+| --- | --- |
+| `No matching face` | Try a sharper portrait or add a different angle. |
+| `Expected one reference face` | Crop each reference around a single face. |
+| `No confident person match` | Add a clear full-body reference from the same event and check `-b`. |
+| `No supported photos found` | Check the top level of the album and the file extensions. |
+| `Output already exists` | Use a new `-o` folder. Existing crops are never replaced. |
+
+Model files are cached under `~/.solocrop/models`. Use `-m DIR` to change the location. The full install downloads Mask R-CNN weights on first use of a PNG mode (about 177 MiB). `-b` also downloads OSNet (about 8 MiB) and can download SFace on demand (about 37 MiB). Each model can be used offline after it has been downloaded and verified. [All flags](../README.md#cli-options)

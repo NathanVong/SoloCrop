@@ -10,7 +10,7 @@
 
 照片留在你的裝置上。SoloCrop 在 CPU 上執行，支援 Linux、macOS 和 Windows。CLI 訊息先顯示英文，再顯示繁體中文。
 
-**[SoloCrop v0.7.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.7.0)** · 用 `--review` 並排核對原圖與裁圖，快速找出略過和出錯的相片。 [核對整批相片](#核對整批相片)
+**[SoloCrop v0.8.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.8.0)** · 用 `solocrop -dR` 試用示範。`-b` 現在會比較衣物配色的位置，並在人物重疊時重新分割。
 
 ## 示範
 
@@ -24,127 +24,124 @@
 
 ## 快速開始
 
-安裝最新版 uv 後，把以下指令貼到終端機或 PowerShell。uv 會準備 Python，並從 Release 安裝包執行示例。[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)
+### 1. 安裝一次
+
+[安裝 uv](https://docs.astral.sh/uv/getting-started/installation/)，然後在終端機或 PowerShell 執行以下指令。完整版支援在 Linux x64/ARM64、Windows x64 和 Apple 晶片 Mac 上以 CPU 進行臉孔及全身比對。Intel Mac 用戶或只需臉孔比對的用戶可選擇較小的[基本版](docs/usage.zh-Hant.md#基本版安裝)。
 
 ```sh
-uvx --python 3.12 --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl" solocrop --demo --review
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl[cutout]"
 ```
 
-在目前的資料夾開啟 `solocrop-demo/group.jpg`，即可看到從六人合照裁出的坐姿人物。SoloCrop 會列出正在下載的模型並核對校驗碼。示例首次執行會下載約 49 MiB 的模型。
+如果系統找不到 `solocrop`，請執行 `uv tool update-shell`，再重新開啟終端機。
 
-### 裁切自己的相簿
-
-將待處理相片放進 `album/`，把同一人的兩張清晰人像放進 `reference-photos/`。如有同一場活動的全身照，也可一併加入。以下指令使用實測中的臉孔和全身外觀比對模式，並自動安裝所需的 CPU 套件。
+### 2. 試用內附相片
 
 ```sh
-uvx --python 3.12 --torch-backend cpu --from "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]" solocrop "./album" -r "./reference-photos" --reid --review -o "./picks"
+solocrop -dR
 ```
 
-SoloCrop 讀取 `album/` 第一層的 JPEG、PNG 和靜態 WebP，將比對成功的結果存為 PNG 到 `picks/`，並保留原圖和既有輸出。首次執行會下載 CPU 套件及額外模型。`[cutout]` 模式使用的套件支援 Linux x64／ARM64、Windows x64 及 Apple 晶片的 macOS。Intel Mac 可使用示例中的基本臉孔裁切模式。[指令教學](docs/usage.zh-Hant.md)
+開啟 `solocrop-demo/review.html`，並排比較六人合照和坐著的人物裁圖。首次執行會下載並驗證約 49 MiB 的模型，之後會重用本機快取。
 
-## 核對整批相片
+### 3. 裁切自己的相簿
 
-試跑示例後，開啟 `solocrop-demo/review.html`。處理自己的相簿後，開啟 `picks/review.html` 並排比較原圖和裁圖。取消勾選「已輸出」即可集中查看略過和出錯的相片及原因。點擊圖片可開啟原尺寸檔案。頁面包含本機絕對路徑，移動相片後連結可能失效。再次執行會另存為 `review-2.html` 等新檔。
-
-## 透明去背
-
-加上 `--cutout`，SoloCrop 會在辨認目標人物後用 Mask R-CNN 去除背景，並輸出透明 PNG。下圖由六人合照示例產生。前景人物擋住的部分仍會留空。
-
-![只保留六人合照中站著的目標人物，背景透明](docs/gallery/six/cutout/standing.png)
-
-要在日後直接使用較短的 `solocrop` 指令，請安裝工具及 CPU 套件。如果終端機找不到 `solocrop`，執行 `uv tool update-shell` 後重新開啟終端機。[安裝步驟](docs/usage.zh-Hant.md#準備終端機)
+把待裁相片放入 `album/`，再把**同一人**的兩張清晰臉部近照放入 `refs/`。如有同一活動的全身照，可再加入一至兩張。在這兩個資料夾的上層目錄執行以下指令。
 
 ```sh
-uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.7.0/solocrop_cli-0.7.0-py3-none-any.whl[cutout]"
+solocrop -i album -r refs -bR -o picks
 ```
 
-```sh
-solocrop --demo --cutout -o demo-cutout
-```
-
-坐姿人物的去背輸出會儲存在 `demo-cutout/group.jpg.png`。初次去背會額外下載約 177 MiB 的 Mask R-CNN 模型，下載後可離線使用。要從自己的相簿裁出同一個人，把該人物的兩張或以上清晰人像放進 `reference-photos/`，再執行下方指令。
-
-```sh
-solocrop "./album" -r "./reference-photos" --cutout -o "./cutouts"
-```
-
-### 保留場景的合照裁切
-
-將同一人物的兩張清晰單人照放進 `reference-photos/`，把待處理的合照放進 `album/`。安裝上方的 `cutout` 額外套件後執行下列指令。
-
-```sh
-solocrop "./album" -r "./reference-photos" --group-crop -o "./picks"
-```
-
-打開 `picks/` 裡的 PNG。SoloCrop 會把人物遮罩和身體偵測框合併取景，保留周圍背景，並把偵測到的旁人像素變成透明。人物重疊時可能出現透明缺口；漏偵測的旁人也可能留在圖中。
-
-![六人合照中站立人物的實際輸出](docs/gallery/six/group/standing.png)
-
-### 用臉孔和全身特徵辨認人物
-
-在 `reference-photos/` 放入兩張同一人的清晰臉部近照，並可加上全身照。安裝上方的 `cutout` 選用套件後，使用實測採用的模式裁切相簿。
-
-```sh
-solocrop "./album" -r "./reference-photos" --reid -o "./picks"
-```
-
-## CLI 選項
-
-| 參數 | 預設 | 用途 |
-| --- | --- | --- |
-| `folder` | 處理自己的相片時必填 | 相簿目錄 |
-| `-r, --reference` | 處理自己的相片時必填 | 目標人物的參考照或資料夾，可重複指定 |
-| `--review` | 關閉 | 在輸出資料夾建立本機 HTML 核對頁 |
-| `--demo` | 關閉 | 裁切工具內附的六人合照 |
-| `-o, --output` | `<folder>/solocrop-output` 或 `./solocrop-demo` | 輸出目錄 |
-| `--padding` | `0.04` | 每邊要求預留的比例 |
-| `--threshold` | `0.52` | 臉部距離上限。數值越小越嚴格。 |
-| `--reid` | 關閉 | 以臉孔與全身外觀辨認人物，輸出 PNG |
-| `--group-crop` | 關閉 | 保留背景，將能分辨的旁人變透明，輸出 PNG |
-| `--cutout` | 關閉 | 輸出透明 PNG |
-| `--model-dir` | `~/.solocrop/models` | 模型快取目錄 |
-
-## 實測結果
-
-目前 `--reid` 模式的 **13 項驗收全部達到 80%**。下表列出目標在場時成功裁切的次數，以及目標缺席時正確略過的次數。
-
-<!-- benchmark-table:start -->
-| 測試組別 | 目標在場時成功裁切 | 目標缺席時正確略過 |
-| --- | ---: | ---: |
-| DeepFace 合照，兩張參考照 | **4/5（80.0%）** | 5/5（100.0%） |
-| face_recognition 合照，兩張參考照 | **4/4（100.0%）** | 4/4（100.0%） |
-| Penn-Fudan 開發組 | **34/36（94.4%）** | — |
-| Penn-Fudan 第二組 | **45/48（93.8%）** | — |
-| Penn-Fudan 新增抽樣組 | **39/46（84.8%）** | — |
-| DAVIS 2017，臉部近照 | **31/37（83.8%）** | 27/27（100.0%） |
-| DAVIS 2017，另提供全身照 | **32/37（86.5%）** | 23/27（85.2%） |
-| DAVIS 2017，獨立序列及全身參考照 | **20/24（83.3%）** | 14/16（87.5%） |
-<!-- benchmark-table:end -->
-
-Penn-Fudan 的參考照從待裁原圖擷取。DAVIS 使用其他畫格作參考照，測試案例亦曾用於開發。像素評分要求保留至少 90% 的目標像素，輸出中其他已標註前景像素最多佔 10%，人物框 IoU 至少達 0.50。合照測試檢查取景範圍，以及裁圖是否保留目標臉孔並排除已標註旁人的臉孔。[評分準則與重現指令](docs/reid-study.zh-Hant.md) · [逐例結果](benchmarks/reid/) · [模型比較](docs/model-study.md)
+`-b` 結合臉孔和全身比對，`-R` 產生本機核對頁。SoloCrop 讀取 `album/` 第一層的 JPEG、PNG 和靜態 WebP 檔案，將配對成功的 PNG 裁圖儲存到 `picks/`，保留原圖及已有的輸出檔。首次使用 `-b` 會下載額外模型。[更多範例](docs/usage.zh-Hant.md)
 
 <details>
-<summary>資料集版本與驗收指令</summary>
+<summary>查看使用兩張參考照處理三張相片的實例</summary>
 
-配合上方教學的評測指令，使用以下版本的資料集。
+同一條指令在[近照](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama1.jpg)和[合照](https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/obama_and_biden.jpg)中找出同一人，並略過目標缺席的六人示範照。[用相同檔案試跑](docs/usage.zh-Hant.md#用同一條指令試跑三張相片)
 
-```sh
-git clone https://github.com/ageitgey/face_recognition.git face-fixtures
-git -C face-fixtures checkout 9f3061aaeed9a8756d2c970f5dfe066617a8281d
-git clone https://github.com/swallan/PennFudanPed.git pedestrian-fixtures
-git -C pedestrian-fixtures checkout ec1d4583fb436b14e2062587c8b28a5018668a5e
-git clone https://github.com/serengil/deepface.git deepface-fixtures
-git -C deepface-fixtures checkout 632617bfae55a9cc4d100bfbb9535249954d57a8
-```
+| 近照 | 合照 |
+| :---: | :---: |
+| <img src="docs/gallery/cross-photo/portrait.png" alt="另一張近照的裁圖" width="400"> | <img src="docs/gallery/cross-photo/group.png" alt="保留舉高的手臂並遮去旁人的裁圖" width="220"> |
 
-下載 DAVIS 2017 的 480p 驗證資料。完成重跑後，可以把下方路徑換成自己的結果目錄。[DAVIS 資料集](https://davischallenge.org/davis2017/code.html)
-
-```sh
-python benchmarks/check_reid.py benchmarks/reid
-```
+以上均為程式直接輸出的 PNG。第二張裁圖中，腰旁仍可見另一人的手。
 
 </details>
 
+## 核對整批相片
+
+開啟 `picks/review.html`，取消勾選「**已輸出**」即可集中查看略過和出錯的相片。點選相片可以原尺寸瀏覽。報告使用本機絕對路徑，移動檔案後連結可能失效。重複執行會依次建立 `review-2.html`、`review-3.html` 等檔案。
+
+## 裁切模式
+
+每次執行只選一種模式。比較不同設定時，請使用新的輸出資料夾。所有模式都會盡量保留人物可見的部分，無法還原被遮擋的肢體。
+
+| 目的 | 指令 | 輸出 |
+| --- | --- | --- |
+| 快速臉孔比對 | `solocrop -i album -r refs` | 沿用原圖格式的矩形裁圖 |
+| 臉孔和全身比對 | `solocrop -i album -r refs -b` | PNG，僅靠全身外觀配對時背景透明 |
+| 保留場景 | `solocrop -i album -r refs -g` | 遮去已偵測旁人的 PNG |
+| 移除背景 | `solocrop -i album -r refs -c` | 指定人物的透明背景 PNG |
+
+### 透明去背
+
+試用 `solocrop -dc -o demo-cutout`。Mask R-CNN 會移除背景並儲存 `demo-cutout/group.jpg.png`。首次使用會下載約 177 MiB 的分割模型權重。
+
+### 多人合照
+
+使用 `-g` 配合清晰臉部近照即可保留周圍場景。人物重疊處可能留下透明空隙，漏偵測時也可能保留旁人的部分身體。下方兩張裁圖均選取示範合照中站著的人物。
+
+| `-c` · 透明去背 | `-g` · 保留場景 |
+| :---: | :---: |
+| ![透明背景的站立人物](docs/gallery/six/cutout/standing.png) | ![保留場景的站立人物](docs/gallery/six/group/standing.png) |
+
+## CLI 選項
+
+輸入 `solocrop` 或 `solocrop -h` 查看說明。開關選項可合併使用，例如 `-bR`。舊指令如 `solocrop album --reference refs --reid --review` 仍然有效。
+
+| 選項 | 用途 |
+| --- | --- |
+| `-i, --input` | 相簿資料夾，亦可直接輸入路徑。 |
+| `-r, --reference` | 同一人的一張相片或整個參考資料夾，可重複指定多個檔案。 |
+| `-o, --output` | 輸出資料夾。`-i album` 預設為 `album/solocrop-output`，`-d` 預設為 `./solocrop-demo`。 |
+| `-b, --reid` | 比對臉孔及全身外觀。 |
+| `-g, --group-crop` | 保留場景並遮去旁人。 |
+| `-c, --cutout` | 移除背景。 |
+| `-R, --review` | 建立 HTML 核對頁。 |
+| `-d, --demo` | 使用內附相片和參考照。 |
+| `-p, --padding` | 每邊留白比例，範圍為 `0` 至 `1`，預設為 `0.04`。 |
+| `-t, --threshold` | 臉孔距離上限，越低越嚴格，預設為 `0.52`。 |
+| `-m, --model-dir` | 模型快取目錄，預設為 `~/.solocrop/models`。 |
+| `-V, --version` | 顯示已安裝的版本。 |
+| `-h, --help` | 顯示選項及範例。 |
+
+## 實測結果
+
+SoloCrop v0.8.0 的 `-b` 模式完成 650 次測試，通過全部 **23 項檢查**。各項比率須獨立達到 80%，最低一項為 **91.2%**。目標在場但未輸出也算失敗。
+
+<!-- benchmark-table:start -->
+| 測試 | 目標在場時成功 | 目標缺席時正確略過 |
+| --- | ---: | ---: |
+| DeepFace 合照 · 2 張人像照 | **5/5（100.0%）** | 5/5（100.0%） |
+| face_recognition 合照 · 2 張人像照 | **4/4（100.0%）** | 4/4（100.0%） |
+| DeepFace 合照 · 1 張人像照 | **5/5（100.0%）** | 5/5（100.0%） |
+| face_recognition 合照 · 1 張人像照 | **4/4（100.0%）** | 4/4（100.0%） |
+| Penn-Fudan · 開發組 | **35/36（97.2%）** | — |
+| Penn-Fudan · 第二組 | **47/48（97.9%）** | — |
+| Penn-Fudan · 追加組 | **42/46（91.3%）** | — |
+| DAVIS · 臉部參考照 | **34/37（91.9%）** | 27/27（100.0%） |
+| DAVIS · 臉部及全身參考照 | **35/37（94.6%）** | 27/27（100.0%） |
+| DAVIS · 另外 4 段影片 | **22/24（91.7%）** | 16/16（100.0%） |
+| DAVIS · 17 段動作影片 | **62/68（91.2%）** | 68/68（100.0%） |
+| MOT17-02 · 街景 | **36/36（100.0%）** | 32/32（100.0%） |
+| MOT17-09 · 第二個街景 | **56/56（100.0%）** | 53/56（94.6%） |
+<!-- benchmark-table:end -->
+
+**如何解讀成績**
+
+- **合照**使用獨立的人像照。須保留目標臉孔、排除已標註的旁人臉孔，並符合取景標準。兩種參考照數量均測試同一批七張相片中的九個案例。
+- **Penn-Fudan** 以原圖的局部裁圖作參考。**DAVIS** 使用不同影格。兩者均須保留至少 90% 目標像素，其他已標註前景佔比不超過 10%，邊界框 IoU 至少 0.50。
+- **MOT17** 每人使用另外兩個影格作參考，依行人標註框檢查裁切位置，無法量度逐像素的去背品質。
+
+同一影片的影格彼此相關，多數測試集也曾用於開發。換裝、嚴重遮擋或多人外觀相似時，效果可能下降。[評分方式與重現步驟](docs/reid-study.zh-Hant.md) · [逐次測試 CSV](benchmarks/reid/) · [歷史模型比較](docs/model-study.md#繁體中文)
+
 ---
 
-如果 SoloCrop 幫你省下整理照片的時間，可以在 GitHub 收藏這個專案。
+如果 SoloCrop 幫你節省了整理相片的時間，歡迎在 GitHub 給專案一顆星。

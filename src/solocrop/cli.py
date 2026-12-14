@@ -1,18 +1,16 @@
 import argparse
+from hashlib import blake2b
 from pathlib import Path
 import sys
-
-import cv2
-from PIL import Image, ImageOps
-
-from .models import prepare
-from .vision import Detector, ReferenceSet, Skip, UnusableReference
 
 FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
 DEMO = Path(__file__).resolve().parent / "data" / "demo"
 
 
 def read_image(path):
+    from PIL import Image, ImageOps
+    from .vision import Skip
+
     with Image.open(path) as photo:
         if getattr(photo, "is_animated", False):
             raise Skip("Animated image / 動畫圖片")
@@ -47,7 +45,51 @@ def reference_paths(inputs):
     return tuple(dict.fromkeys(paths))
 
 
+def read_reference(path):
+    from PIL import Image
+    from .vision import Skip, UnusableReference
+
+    try:
+        return read_image(path)
+    except (Skip, OSError, Image.DecompressionBombError) as err:
+        raise UnusableReference(f"Cannot read photo / 無法讀取相片 {err}") from err
+
+
+def load_references(paths, detector, matcher, segmenter):
+    """Keep independent photos and report individual unusable references."""
+    from .vision import UnusableReference
+
+    descriptors = []
+    seen = set()
+    for index, path in enumerate(paths, 1):
+        if sys.stderr.isatty():
+            print(f"[{index}/{len(paths)}] Reference / 參考照 {path.name}", file=sys.stderr)
+        try:
+            image = read_reference(path)
+            if len(paths) > 1:
+                # Copies with different names must not count as two votes.
+                key = image.size, blake2b(image.tobytes(), digest_size=16).digest()
+                if key in seen:
+                    raise UnusableReference("Duplicate photo / 重複的相片")
+                seen.add(key)
+            descriptors.append(matcher.reference(image, detector, segmenter) if matcher else detector.reference(image))
+        except UnusableReference as err:
+            if len(paths) == 1:
+                raise ValueError(f"{path}｜{err}") from err
+            print(f"Skipped reference / 略過參考照 {path}｜{err}", file=sys.stderr)
+        except (ValueError, OSError, RuntimeError) as err:
+            raise ValueError(f"{path}｜{err}") from err
+    if not descriptors:
+        raise ValueError("No usable reference portraits / 沒有可用的參考人像")
+    return descriptors
+
+
 def run(args):
+    import cv2
+    from PIL import Image
+    from .models import prepare
+    from .vision import Detector, ReferenceSet, Skip
+
     source = args.folder.resolve(strict=True)
     output = (args.output or source / "solocrop-output").resolve()
     if not source.is_dir() or output == source:
@@ -58,6 +100,8 @@ def run(args):
                    and p.resolve() not in excluded)
     if not files:
         raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
+    if sys.stderr.isatty():
+        print(f"Preparing models for {len(files)} photos / 正在為 {len(files)} 張相片準備模型", file=sys.stderr)
     segmenter = matcher = None
     group_crop = getattr(args, "group_crop", False)
     reid = getattr(args, "reid", False)
@@ -70,24 +114,13 @@ def run(args):
 
         matcher = AppearanceMatcher(args.model_dir)
     detector = Detector(prepare(args.model_dir, include_body=not args.cutout))
-    descriptors = []
-    for path in references:
-        try:
-            image = read_image(path)
-            descriptors.append(matcher.reference(image, detector, segmenter) if matcher else detector.reference(image))
-        except UnusableReference as err:
-            if len(references) == 1:
-                raise ValueError(f"{path}: {err}") from err
-            print(f"Skipped reference / 略過參考照 {path}｜{err}", file=sys.stderr)
-        except (ValueError, OSError, RuntimeError, Image.DecompressionBombError) as err:
-            raise ValueError(f"{path}: {err}") from err
-    if not descriptors:
-        raise ValueError("No usable reference portraits / 沒有可用的參考人像")
+    descriptors = load_references(references, detector, matcher, segmenter)
     reference = descriptors[0] if len(descriptors) == 1 else ReferenceSet(tuple(descriptors))
     output.mkdir(parents=True, exist_ok=True)
     review = [] if getattr(args, "review", False) else None
     saved = skipped = errors = 0
-    for path in files:
+    for index, path in enumerate(files, 1):
+        progress = f"[{index}/{len(files)}] "
         dest = output / (f"{path.name}.png" if segmenter else path.name)
         try:
             if dest.exists():
@@ -109,17 +142,17 @@ def run(args):
             else:
                 cropped = photo.crop(detector.crop(photo, reference, args.threshold, args.padding))
             save_crop(cropped, dest)
-            print(f"Saved / 已輸出 {dest}")
+            print(f"{progress}Saved / 已輸出 {dest}")
             saved += 1
             if review is not None:
                 review.append(("saved", path, dest, ""))
         except (Skip, FileExistsError) as err:
-            print(f"Skipped / 略過 {path.name}｜{err}")
+            print(f"{progress}Skipped / 略過 {path.name}｜{err}")
             skipped += 1
             if review is not None:
                 review.append(("skipped", path, None, str(err)))
         except (OSError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:
-            print(f"Error / 錯誤 {path.name}｜{err}", file=sys.stderr)
+            print(f"{progress}Error / 錯誤 {path.name}｜{err}", file=sys.stderr)
             errors += 1
             if review is not None:
                 review.append(("error", path, None, str(err)))
@@ -131,6 +164,104 @@ def run(args):
     return 1 if errors else 0
 
 
+class ShowVersion(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        from importlib.metadata import PackageNotFoundError, version
+
+        try:
+            release = version("solocrop-cli")
+        except PackageNotFoundError:
+            release = "dev"
+        print(f"SoloCrop {release}")
+        parser.exit()
+
+
+class SoloCropParser(argparse.ArgumentParser):
+    """Keep argparse's option names and add guidance for common usage errors."""
+
+    def error(self, message):
+        if " / " not in message:
+            if "not allowed with argument" in message:
+                hint = "這兩個選項不能同時使用"
+            elif "expected one argument" in message:
+                hint = "請在該選項後面提供一個值"
+            elif "invalid float value" in message:
+                hint = "請輸入有效數字"
+            elif "unrecognized arguments" in message:
+                hint = "無法辨識這些參數"
+            else:
+                hint = "請檢查指令參數"
+            message = f"{message} / {hint}"
+        self.print_usage(sys.stderr)
+        self.exit(2, f"SoloCrop｜{message}\nHelp / 使用說明  solocrop -h\n")
+
+
+def parse_args(argv):
+    parser = SoloCropParser(
+        prog="solocrop",
+        add_help=False,
+        usage="%(prog)s -i ALBUM -r REF [-r REF ...] [-o OUT] [-b | -c | -g] [-R] [options]\n"
+              "       %(prog)s -d [-b | -c | -g] [-R] [-o OUT]",
+        description="Crop one person across an album. / 從整本相簿裁出指定人物。",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Examples / 範例
+  solocrop -dR
+  solocrop -i album -r portrait.jpg
+  solocrop -i album -r refs -bR -o picks
+  solocrop -i album -r front.jpg -r side.jpg -c
+
+-b, -c, -g require the cutout extra. / -b、-c、-g 需要 cutout 選用套件。""",
+    )
+    info = parser.add_argument_group("Information / 資訊")
+    info.add_argument("-h", "--help", action="help", help="Show this help / 顯示使用說明")
+    info.add_argument("-V", "--version", nargs=0, action=ShowVersion,
+                      help="Show version / 顯示版本")
+    files = parser.add_argument_group("Files / 檔案")
+    source = files.add_mutually_exclusive_group()
+    source.add_argument("folder", nargs="?", type=Path, help=argparse.SUPPRESS)
+    source.add_argument("-i", "--input", type=Path, metavar="ALBUM",
+                        help="Photo folder (or pass ALBUM directly) / 相簿目錄，亦可直接輸入路徑")
+    source.add_argument("-d", "--demo", action="store_true",
+                        help="Try the six-person photo / 試用內附六人合照")
+    files.add_argument("-r", "--reference", action="append", type=Path, metavar="REF",
+                       help="One person's photo or folder, repeatable / 同一人的參考照或資料夾，可重複指定")
+    files.add_argument("-o", "--output", type=Path, metavar="OUT",
+                       help="Output folder / 輸出資料夾 (ALBUM/solocrop-output, demo: ./solocrop-demo)")
+    files.add_argument("-R", "--review", action="store_true",
+                       help="Write a local HTML review / 產生本機 HTML 核對頁")
+    modes = parser.add_argument_group("PNG modes / PNG 模式").add_mutually_exclusive_group()
+    modes.add_argument("-b", "--reid", action="store_true",
+                       help="Match face and body appearance / 結合臉孔及全身外觀辨認")
+    modes.add_argument("-c", "--cutout", action="store_true",
+                       help="Remove the background / 透明去背")
+    modes.add_argument("-g", "--group-crop", action="store_true",
+                       help="Keep the scene and mask bystanders / 保留場景並遮去旁人")
+    tuning = parser.add_argument_group("Settings / 設定")
+    tuning.add_argument("-p", "--padding", type=float, default=0.04, metavar="N",
+                        help="Margin per side / 每邊留白比例 (0.04)")
+    tuning.add_argument("-t", "--threshold", type=float, default=0.52, metavar="N",
+                        help="Face distance limit, lower is stricter / 臉孔距離上限，越小越嚴格 (0.52)")
+    tuning.add_argument("-m", "--model-dir", type=Path, default=Path.home() / ".solocrop" / "models",
+                        metavar="DIR", help="Model cache / 模型快取 (~/.solocrop/models)")
+    argv = sys.argv[1:] if argv is None else argv
+    args = parser.parse_args(argv or ["-h"])
+    if not 0 <= args.padding <= 1 or not 0 < args.threshold <= 1:
+        parser.error("Use 0 ≤ padding ≤ 1 and 0 < threshold ≤ 1 / 留白比例須介於 0 和 1，距離上限須大於 0 且不超過 1")
+    args.folder = args.input or args.folder
+    del args.input
+    if args.demo:
+        if args.reference:
+            parser.error("The demo includes its own reference / 示範已內附參考照，請移除 -r")
+        args.folder = DEMO / "album"
+        args.reference = [DEMO / "left.png"]
+        args.output = args.output or Path("solocrop-demo")
+    elif args.folder is None:
+        parser.error("Choose -i ALBUM or -d / 請用 -i 指定相簿或用 -d 試跑示範")
+    elif not args.reference:
+        parser.error("Supply at least one -r REF / 請用 -r 指定至少一張參考照")
+    return args
+
+
 def main(argv=None):
     # Redirected Windows streams can default to a legacy code page.
     for stream in (sys.stdout, sys.stderr):
@@ -139,37 +270,19 @@ def main(argv=None):
                 "繁體中文".encode(stream.encoding)
             except UnicodeEncodeError:
                 stream.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Crop a folder of photos around a reference person. / 依照參考人物裁切整個資料夾的相片。")
-    parser.add_argument("folder", nargs="?", type=Path, help="Photo folder / 相片資料夾")
-    parser.add_argument("--reference", "-r", action="append", type=Path,
-                        help="Reference photo or folder for one person (repeatable) / 同一人的參考照或資料夾（可重複指定）")
-    parser.add_argument("--review", action="store_true",
-                        help="Save a local HTML review page / 儲存本機 HTML 核對頁面")
-    parser.add_argument("--demo", action="store_true",
-                        help="Crop the bundled group photo (default output: ./solocrop-demo) / 裁切內附合照（預設輸出至 ./solocrop-demo）")
-    parser.add_argument("--output", "-o", type=Path, help="Output directory (default: solocrop-output inside the photo folder) / 輸出資料夾（預設為輸入目錄下的 solocrop-output）")
-    parser.add_argument("--padding", type=float, default=0.04, help="Margin per side (default: 0.04) / 每邊留白比例（預設 0.04）")
-    parser.add_argument("--threshold", type=float, default=0.52, help="Maximum face distance; smaller is stricter (default: 0.52) / 臉孔比對距離上限，越小越嚴格（預設 0.52）")
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--reid", action="store_true", help="Match reference faces and body appearance before group cropping / 結合臉孔和全身外觀辨認後裁切合照")
-    modes.add_argument("--group-crop", action="store_true", help="Retain the scene and mask neighbouring people in a PNG / 保留場景並將旁人變成透明，輸出 PNG")
-    modes.add_argument("--cutout", action="store_true",
-                        help="Save a transparent PNG of the matched person / 輸出指定人物的透明背景 PNG")
-    parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models",
-                        help="Model cache directory / 模型快取目錄")
-    args = parser.parse_args(argv)
-    if not 0 <= args.padding <= 1 or not 0 < args.threshold <= 1:
-        parser.error("Padding must be 0 to 1 and threshold must be above 0 and at most 1 / padding 須介於 0 和 1，threshold 須大於 0 且不超過 1")
-    if args.demo:
-        if args.folder is not None or args.reference is not None:
-            parser.error("Use --demo by itself or specify your own folder and references / 請使用 --demo，或指定自己的相簿與參考照")
-        args.folder = DEMO / "album"
-        args.reference = [DEMO / "left.png"]
-        args.output = args.output or Path("solocrop-demo")
-    elif args.folder is None or args.reference is None:
-        parser.error("Provide a folder and at least one --reference, or use --demo / 請提供相簿和至少一張參考照，或使用 --demo")
+    args = parse_args(argv)
+    # Help and version queries don't need the image processing stack.
+    import cv2
+    from PIL import Image
+
     try:
         return run(args)
+    except FileNotFoundError as err:
+        print(f"SoloCrop｜File or folder not found / 找不到檔案或資料夾 {err.filename}", file=sys.stderr)
+        return 1
+    except PermissionError as err:
+        print(f"SoloCrop｜Access denied / 沒有存取權限 {err.filename}", file=sys.stderr)
+        return 1
     except (OSError, EOFError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:
         print(f"SoloCrop｜{err}", file=sys.stderr)
         return 1

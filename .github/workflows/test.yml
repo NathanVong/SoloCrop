@@ -14,8 +14,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install .
-      - run: solocrop --help
+      - run: solocrop -V
+      - run: solocrop -h
       - run: python benchmarks/check_readme.py
+      - run: python benchmarks/check_reid.py benchmarks/reid
       - run: python -m unittest discover -s tests -v
       - uses: actions/cache@v4
         with:
@@ -27,5 +29,5 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: |
           python -m pip install uv
-          uvx --python 3.12 --torch-backend cpu --from ".[cutout]" solocrop --demo --reid -o demo-reid
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path demo-reid/group.jpg.png)) { exit 1 }
+          uvx --python 3.12 --torch-backend cpu --from ".[cutout]" solocrop -dbR -o demo-reid
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path demo-reid/group.jpg.png) -or -not (Test-Path demo-reid/review.html)) { exit 1 }

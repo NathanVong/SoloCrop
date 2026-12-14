@@ -1,0 +1,8 @@
+# Keep the tests, benchmark records and bilingual guides usable from the sdist.
+include README.zh-Hant.md
+include tests/gallery_smoke.py
+recursive-include benchmarks *.py *.json *.csv
+include docs/*.md
+include docs/gallery/solocrop-demo.gif
+recursive-include docs/gallery/six *.jpg *.png
+recursive-include docs/gallery/cross-photo *.png *.txt

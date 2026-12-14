@@ -218,8 +218,9 @@ class Detector:
         boxes, features = self.embeddings(image)
         return (boxes, features) if boxes else self._yunet_embeddings(image)
 
-    def reference(self, image):
-        _, vectors = self.reference_embeddings(image)
+    def reference(self, image, *, vectors=None):
+        if vectors is None:
+            _, vectors = self.reference_embeddings(image)
         if len(vectors) != 1:
             raise UnusableReference(f"Expected one reference face; detected {len(vectors)} / 參考照須有一張可辨識的臉孔，目前偵測到 {len(vectors)} 張")
         original = vectors[0]
