@@ -142,6 +142,8 @@ SoloCrop v0.8.0 的 `-b` 模式完成 650 次測試，通過全部 **23 項檢�
 
 同一影片的影格彼此相關，多數測試集也曾用於開發。換裝、嚴重遮擋或多人外觀相似時，效果可能下降。[評分方式與重現步驟](docs/reid-study.zh-Hant.md) · [逐次測試 CSV](benchmarks/reid/) · [歷史模型比較](docs/model-study.md#繁體中文)
 
+[CI](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) 會在 Linux、macOS 和 Windows 上核對已提交的成績並執行內附示範。每次[發行](https://github.com/NathanVong/SoloCrop/actions/workflows/release.yml)也會在 Linux 上測試 wheel 安裝套件及解壓後的原始碼套件。
+
 ---
 
 如果 SoloCrop 幫你節省了整理相片的時間，歡迎在 GitHub 給專案一顆星。

@@ -142,6 +142,8 @@ SoloCrop v0.8.0 passed **all 23 checks** across 650 trials in `-b` mode. Each ra
 
 Video frames are correlated, and most sets informed development. Performance can drop with new outfits, heavy occlusion or similar-looking people. [Scoring and reproduction](docs/reid-study.md) · [Per-trial CSVs](benchmarks/reid/) · [Earlier model comparisons](docs/model-study.md#english)
 
+[CI](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) checks the committed scores and runs the bundled demo on Linux, macOS and Windows. Each [release](https://github.com/NathanVong/SoloCrop/actions/workflows/release.yml) also tests the wheel and unpacked source distribution on Linux.
+
 ---
 
 If SoloCrop saves you time sorting photos, star the project on GitHub.

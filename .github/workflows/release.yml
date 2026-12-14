@@ -13,10 +13,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Verify tag and release notes
@@ -33,7 +33,7 @@ jobs:
           if not Path("docs/releases", f"{tag}.md").is_file():
               raise SystemExit(f"Missing release notes for {tag}")
           PY
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.solocrop/models
           key: release-models-${{ runner.os }}-${{ hashFiles('src/solocrop/models.py', 'src/solocrop/segmentation.py', 'src/solocrop/reid.py') }}
@@ -48,6 +48,14 @@ jobs:
           python -m unittest discover -s tests -v
           python tests/gallery_smoke.py
           python tests/gallery_smoke.py --demo
+      - name: Check the unpacked source distribution
+        run: |
+          mkdir "$RUNNER_TEMP/solocrop-source"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/solocrop-source" --strip-components=1
+          cd "$RUNNER_TEMP/solocrop-source"
+          python benchmarks/check_readme.py
+          python benchmarks/check_reid.py benchmarks/reid
+          PYTHONPATH=src python -m unittest discover -s tests -q
       - name: Test the CPU setup and enhanced crop modes
         run: |
           for wheel in dist/*.whl; do
@@ -59,7 +67,7 @@ jobs:
           python tests/gallery_smoke.py --group-crop
           python tests/gallery_smoke.py --reid
           python tests/gallery_smoke.py --demo --reid
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: python-distributions
           path: dist/
@@ -71,10 +79,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: python-distributions
           path: dist/
