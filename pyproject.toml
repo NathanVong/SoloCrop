@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solocrop-cli"
-version = "0.8.0"
+version = "0.9.0"
 description = "Find and crop the same person across an album using reference photos and a local CLI."
 readme = "README.md"
 keywords = ["photo-cropping", "person-reidentification", "computer-vision", "face-recognition", "cli", "offline"]

@@ -3,9 +3,9 @@ breakdance,16,breakdance,1,1,pass,0.9633,0.0,0.9464,
 breakdance,16,judo,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 breakdance,32,breakdance,1,1,pass,0.9022,0.0,0.9715,
 breakdance,32,judo,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-breakdance,48,breakdance,1,1,pass,0.9636,0.0,0.9635,
+breakdance,48,breakdance,1,1,pass,0.9473,0.0,0.9685,
 breakdance,48,judo,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-breakdance,64,breakdance,1,1,pass,0.9816,0.0,0.8982,
+breakdance,64,breakdance,1,1,pass,0.979,0.0,0.8855,
 breakdance,64,judo,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 judo,4,judo,1,1,pass,0.9337,0.0858,0.846,
 judo,4,judo,2,1,pass,0.918,0.084,0.9136,
@@ -13,8 +13,8 @@ judo,4,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人�
 judo,12,judo,1,1,pass,0.9206,0.0176,0.7915,
 judo,12,judo,2,1,pass,0.9488,0.0922,0.9427,
 judo,12,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-judo,16,judo,1,1,pass,0.9352,0.0769,0.9001,
-judo,16,judo,2,1,partial,0.8485,0.1514,0.8389,
+judo,16,judo,1,1,pass,0.934,0.0696,0.8952,
+judo,16,judo,2,1,skip,,,,No confident person match / 找不到可信的人物配對
 judo,16,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 judo,24,judo,1,1,pass,0.9983,0.0362,0.9499,
 judo,24,judo,2,1,skip,,,,No confident person match / 找不到可信的人物配對
@@ -26,7 +26,7 @@ loading,16,loading,1,1,pass,0.9876,0.0458,0.9261,
 loading,16,loading,3,1,pass,1.0,0.0783,0.855,
 loading,16,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 loading,28,loading,1,1,pass,0.982,0.0119,0.8848,
-loading,28,loading,3,1,pass,0.9102,0.0893,0.9582,
+loading,28,loading,3,1,pass,0.91,0.0892,0.9607,
 loading,28,breakdance,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 loading,36,loading,1,1,pass,0.97,0.0151,0.9613,
 loading,36,loading,3,1,pass,0.9767,0.0468,0.9884,

@@ -9,6 +9,49 @@ from solocrop.vision import Skip
 
 
 class SegmentationTests(unittest.TestCase):
+    def test_contrast_pass_must_improve_separation_and_preserve_both_people(self):
+        scene = Image.new("RGB", (100, 120), (32, 32, 32))
+        scene.paste((224, 224, 224), (30, 10, 50, 100))
+        masks = np.zeros((2, 120, 100), dtype=np.float32)
+        masks[0, 10:100, 10:34] = 1
+        masks[1, 10:100, 34:50] = 1
+        clearer = masks.copy()
+        clearer[0, :, 30:34] = 0
+        clearer[1, 10:100, 30:34] = 1
+        engine = Segmenter.__new__(Segmenter)
+        engine.predict = Mock(return_value=([], clearer[::-1]))
+        for i in (0, 1):
+            np.testing.assert_array_equal(engine.refine_boundary(scene, masks, i), clearer)
+        self.assertEqual(masks[0, 20, 32], 1)
+        for failed in (masks[::-1], clearer[:1], np.concatenate((clearer, clearer[:1]))):
+            engine.predict.return_value = [], failed
+            self.assertIs(engine.refine_boundary(scene, masks, 0), masks)
+        engine.predict.reset_mock()
+        self.assertIs(engine.refine_boundary(Image.new("RGB", scene.size), masks, 0), masks)
+        engine.predict.assert_not_called()
+
+    def test_clothing_below_an_obstruction_needs_colour_and_pose_agreement(self):
+        scene = Image.new("RGB", (100, 120), (80, 80, 80))
+        scene.paste((200, 30, 45), (32, 10, 56, 70))
+        scene.paste((200, 30, 45), (40, 82, 56, 92))
+        masks = np.zeros((2, 120, 100), dtype=np.float32)
+        masks[0, 10:70, 32:56] = 0.98
+        masks[1, 60:119, 50:80] = 0.95
+        face = (35, 12, 49, 26)
+        joined = masks.copy()
+        joined[0, 82:92, 40:56] = 0.99
+        engine = Segmenter.__new__(Segmenter)
+        engine.predict = Mock(return_value=([], joined[:, ::-1, ::-1]))
+        recovered = engine.extend_occluded(scene, masks, 0, face)
+        self.assertGreater(recovered[0, 85, 42], 0.5)
+        self.assertEqual(recovered[0, 75, 42], 0)
+        self.assertEqual(masks[0, 85, 42], 0)
+        engine.predict.return_value = [], masks[:, ::-1, ::-1]
+        self.assertIsNone(engine.extend_occluded(scene, masks, 0, face))
+        engine.predict.reset_mock()
+        self.assertIsNone(engine.extend_occluded(Image.new("RGB", scene.size), masks, 0, face))
+        engine.predict.assert_not_called()
+
     def test_luggage_suppression_only_trims_protruding_objects(self):
         person = np.zeros((1, 40, 48), np.float32)
         person[0, 2:38, 4:28] = 0.98

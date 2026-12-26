@@ -3,25 +3,25 @@ boxing-fisheye,17,boxing-fisheye,1,1,pass,0.9191,0.0,0.7844,
 boxing-fisheye,17,breakdance-flare,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 boxing-fisheye,34,boxing-fisheye,1,1,pass,0.9796,0.039,0.8921,
 boxing-fisheye,34,breakdance-flare,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-boxing-fisheye,51,boxing-fisheye,1,1,pass,0.9249,0.0244,0.9148,
+boxing-fisheye,51,boxing-fisheye,1,1,pass,0.9251,0.0244,0.9148,
 boxing-fisheye,51,breakdance-flare,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-boxing-fisheye,68,boxing-fisheye,1,1,pass,0.9451,0.0337,0.8997,
+boxing-fisheye,68,boxing-fisheye,1,1,pass,0.9417,0.0342,0.8997,
 boxing-fisheye,68,breakdance-flare,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 breakdance-flare,14,breakdance-flare,1,1,pass,0.9924,0.0,0.9405,
 breakdance-flare,14,color-run,3,0,skip,,,,No confident person match / 找不到可信的人物配對
 breakdance-flare,28,breakdance-flare,1,1,pass,0.9968,0.0,0.9691,
 breakdance-flare,28,color-run,3,0,skip,,,,No confident person match / 找不到可信的人物配對
-breakdance-flare,42,breakdance-flare,1,1,pass,0.9808,0.0,0.9532,
+breakdance-flare,42,breakdance-flare,1,1,pass,0.9809,0.0,0.9637,
 breakdance-flare,42,color-run,3,0,skip,,,,No confident person match / 找不到可信的人物配對
 breakdance-flare,56,breakdance-flare,1,1,pass,0.9956,0.0,0.9684,
 breakdance-flare,56,color-run,3,0,skip,,,,No confident person match / 找不到可信的人物配對
-color-run,16,color-run,3,1,pass,0.9522,0.0208,0.7433,
+color-run,16,color-run,3,1,pass,0.9527,0.0206,0.7468,
 color-run,16,crossing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
 color-run,33,color-run,3,1,partial,0.9255,0.7398,0.5738,
 color-run,33,crossing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
 color-run,49,color-run,3,1,skip,,,,No confident person match / 找不到可信的人物配對
 color-run,49,crossing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
-color-run,66,color-run,3,1,partial,0.2146,0.0,0.4308,
+color-run,66,color-run,3,1,skip,,,,No confident person match / 找不到可信的人物配對
 color-run,66,crossing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
 crossing,10,crossing,2,1,pass,0.9876,0.0308,0.8931,
 crossing,10,dance-jump,1,0,skip,,,,No confident person match / 找不到可信的人物配對
@@ -35,23 +35,23 @@ dance-jump,11,dance-jump,1,1,pass,0.9334,0.0,0.9153,
 dance-jump,11,dancing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
 dance-jump,23,dance-jump,1,1,pass,0.994,0.0,0.7518,
 dance-jump,23,dancing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
-dance-jump,35,dance-jump,1,1,pass,0.9977,0.0,0.706,
+dance-jump,35,dance-jump,1,1,pass,0.9977,0.0,0.6728,
 dance-jump,35,dancing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
-dance-jump,47,dance-jump,1,1,pass,0.9725,0.0,0.8929,
+dance-jump,47,dance-jump,1,1,pass,0.9942,0.0,0.9132,
 dance-jump,47,dancing,2,0,skip,,,,No confident person match / 找不到可信的人物配對
 dancing,12,dancing,2,1,pass,0.9938,0.0,0.9521,
 dancing,12,disc-jockey,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-dancing,24,dancing,2,1,skip,,,,No confident person match / 找不到可信的人物配對
+dancing,24,dancing,2,1,pass,0.9785,0.0,0.8636,
 dancing,24,disc-jockey,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-dancing,36,dancing,2,1,pass,0.9563,0.0,0.9759,
+dancing,36,dancing,2,1,pass,0.9564,0.0,0.9785,
 dancing,36,disc-jockey,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-dancing,48,dancing,2,1,pass,0.9888,0.0134,0.9698,
+dancing,48,dancing,2,1,pass,0.9888,0.0134,0.9669,
 dancing,48,disc-jockey,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 disc-jockey,15,disc-jockey,1,1,pass,0.9791,0.0004,0.8486,
 disc-jockey,15,hike,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 disc-jockey,30,disc-jockey,1,1,partial,1.0,0.2387,0.7791,
 disc-jockey,30,hike,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-disc-jockey,45,disc-jockey,1,1,pass,0.9877,0.0262,0.9891,
+disc-jockey,45,disc-jockey,1,1,pass,0.987,0.0284,0.9862,
 disc-jockey,45,hike,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 disc-jockey,60,disc-jockey,1,1,pass,0.9661,0.0737,0.8982,
 disc-jockey,60,hike,1,0,skip,,,,No confident person match / 找不到可信的人物配對
@@ -85,7 +85,7 @@ lindy-hop,28,lindy-hop,2,1,pass,0.9308,0.0005,0.87,
 lindy-hop,28,lucia,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 lindy-hop,43,lindy-hop,2,1,pass,0.992,0.0,0.9514,
 lindy-hop,43,lucia,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-lindy-hop,57,lindy-hop,2,1,pass,0.992,0.0304,0.9388,
+lindy-hop,57,lindy-hop,2,1,pass,0.992,0.0409,0.9388,
 lindy-hop,57,lucia,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 lucia,13,lucia,1,1,pass,0.9905,0.0514,0.9364,
 lucia,13,rollerblade,1,0,skip,,,,No confident person match / 找不到可信的人物配對
@@ -127,11 +127,11 @@ tennis,41,tennis,1,1,pass,0.9988,0.084,0.9498,
 tennis,41,walking,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 tennis,55,tennis,1,1,pass,0.9982,0.0133,0.977,
 tennis,55,walking,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-walking,14,walking,1,1,pass,0.9993,0.0996,0.9406,
+walking,14,walking,1,1,pass,0.9993,0.0995,0.9314,
 walking,14,boxing-fisheye,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-walking,28,walking,1,1,partial,0.9944,0.1014,0.9873,
+walking,28,walking,1,1,partial,0.9999,0.1108,0.9564,
 walking,28,boxing-fisheye,1,0,skip,,,,No confident person match / 找不到可信的人物配對
 walking,42,walking,1,1,pass,1.0,0.0732,0.9113,
 walking,42,boxing-fisheye,1,0,skip,,,,No confident person match / 找不到可信的人物配對
-walking,56,walking,1,1,pass,0.9801,0.0823,0.9057,
+walking,56,walking,1,1,pass,0.9909,0.0814,0.9057,
 walking,56,boxing-fisheye,1,0,skip,,,,No confident person match / 找不到可信的人物配對

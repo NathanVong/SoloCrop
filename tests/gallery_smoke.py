@@ -1,6 +1,7 @@
 """Run the installed CLI on the README group photo and locate each saved crop."""
 import argparse
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import tempfile
 
@@ -16,6 +17,32 @@ CENTRES = [(300, 207), (77, 178), (164, 184), (351, 77), (255, 96), (196, 104)]
 def pixels(path):
     with Image.open(path) as image:
         return np.asarray(image.convert("RGB"))
+
+
+def check_subfolders(work, model_dir, expected):
+    album = work / "trip"
+    reference = album / "refs"
+    reference.mkdir(parents=True)
+    copyfile(GALLERY / "left.png", reference / "left.png")
+    names = [Path(day) / "group.jpg" for day in ("day-1", "day-2")]
+    for name in names:
+        (album / name).parent.mkdir()
+        copyfile(GALLERY / "album/group.jpg", album / name)
+    output = album / "solocrop-output"
+    command = ["solocrop", "-i", str(album), "-r", str(reference), "-sR", "-m"]
+    subprocess.run(command + [str(model_dir.resolve())], cwd=work, check=True)
+    assert (output / "review.html").is_file()
+    for name in names:
+        np.testing.assert_array_equal(pixels(output / name), expected)
+    # Repeating a completed batch should not load or download models.
+    empty_cache = work / "unused-models"
+    subprocess.run(command + [str(empty_cache)], cwd=work, check=True)
+    assert not empty_cache.exists()
+    review = (output / "review-2.html").read_text(encoding="utf-8")
+    assert review.count("<article ") == review.count('<article class="existing">') == 2
+    for name in names:
+        assert str(name) in review
+    assert sorted(path.relative_to(output) for path in output.rglob("*.jpg")) == names
 
 
 def check(model_dir, mode=None, demo=False):
@@ -67,6 +94,8 @@ def check(model_dir, mode=None, demo=False):
                       and (not mode or alpha[y-t, x-l])]
             if score < 0.95 or inside != [target]:
                 raise AssertionError(f"{name}: correlation={score:.3f}, faces={inside}")
+        if not mode and not demo:
+            check_subfolders(Path(work), model_dir, pixels(Path(work) / "left/group.jpg"))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,12 @@
 from html import escape
 from itertools import count
 
-LABELS = {"saved": "Saved / 已輸出", "skipped": "Skipped / 已略過", "error": "Errors / 錯誤"}
+LABELS = {
+    "saved": "Saved / 已輸出",
+    "existing": "Existing output / 現有輸出",
+    "skipped": "Skipped / 已略過",
+    "error": "Errors / 錯誤",
+}
 
 HEADER = """<!doctype html>
 <meta charset="utf-8">
@@ -18,7 +23,8 @@ section{display:flex;gap:12px;margin-top:12px}
 a{flex:1;min-width:0;color:#205789}
 img{display:block;width:100%;height:230px;object-fit:contain;background:#e6ebef;margin-top:6px}
 .saved b{color:#14694d}.error b{color:#a43224}
-#saved:not(:checked)~main .saved,#skipped:not(:checked)~main .skipped,
+#saved:not(:checked)~main .saved,#existing:not(:checked)~main .existing,
+#skipped:not(:checked)~main .skipped,
 #error:not(:checked)~main .error{display:none}
 </style>
 <h1>SoloCrop · Review / 核對相片</h1>
@@ -31,7 +37,7 @@ def preview(path, label):
             f'<img loading="lazy" src="{url}" alt="{label}"></a>')
 
 
-def write_review(output, rows):
+def write_review(output, rows, *, source_root=None):
     for number in count(1):
         report = output / ("review.html" if number == 1 else f"review-{number}.html")
         try:
@@ -48,8 +54,9 @@ def write_review(output, rows):
                              f'<label for="{status}">{label} ({total})</label>')
             stream.write("<main>")
             for status, source, crop, reason in rows:
-                stream.write(f'<article class="{status}"><b>{LABELS[status]}</b> · {escape(source.name)}')
-                if reason:
+                name = str(source.relative_to(source_root)) if source_root else source.name
+                stream.write(f'<article class="{status}"><b>{LABELS[status]}</b> · {escape(name)}')
+                if reason and status != "existing":
                     stream.write(f'<p>{escape(reason)}</p>')
                 stream.write("<section>" + preview(source, "Original / 原圖"))
                 if crop:

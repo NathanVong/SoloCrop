@@ -1,6 +1,6 @@
 """Recover a face match with five-point alignment and in-plane rotations."""
 
-from functools import lru_cache
+from hashlib import blake2b
 from pathlib import Path
 
 import cv2
@@ -22,6 +22,7 @@ class AlignedFaces:
         self.recognizer = cv2.FaceRecognizerSF.create(str(weights), "")
         yunet = Path(__file__).with_name("data") / "face_detection_yunet_2023mar.onnx"
         self.detector = cv2.FaceDetectorYN.create(str(yunet), "", (320, 320), 0.62, 0.30, 200)
+        self._profiles = {}
 
     def detect(self, pixels, long_side, angle=0):
         height, width = pixels.shape[:2]
@@ -51,14 +52,21 @@ class AlignedFaces:
             vector = self.recognizer.feature(crop).ravel()
             yield (*start, *end), vector / max(float(np.linalg.norm(vector)), 1e-8)
 
-    @lru_cache(maxsize=32)
-    def reference(self, shape, rgb_bytes):
-        pixels = np.frombuffer(rgb_bytes, dtype=np.uint8).reshape(shape)
+    def reference(self, pixels):
+        # Keep only a digest and the descriptor. A cache keyed by the RGB
+        # bytes would retain full-resolution portraits across albums.
+        pixels = np.ascontiguousarray(pixels)
+        key = pixels.shape, blake2b(pixels, digest_size=16).digest()
+        if key not in self._profiles:
+            self._profiles[key] = self._principal_face(pixels)
+        return self._profiles[key]
+
+    def _principal_face(self, pixels):
         candidates = list(self.detect(pixels, 512))
         if not candidates:
             return None
         # A tight single-face portrait can still include tiny faces at its edge.
-        height, width, _ = shape
+        height, width, _ = pixels.shape
         principal = [
             feature for (l, t, r, b), feature in candidates
             if width/4 <= (l+r)/2 <= 3*width/4 and height/4 <= (t+b)/2 <= 3*height/4
@@ -66,10 +74,10 @@ class AlignedFaces:
         ]
         return principal[0] if len(principal) == 1 else None
 
-    def locate(self, image, patches, probabilities, mask_for_face):
-        references = [self.reference(p.shape, p.tobytes()) for p in patches]
+    def locate(self, image, patches, probabilities, mask_for_face, *, threshold=0.52, require_pair=False):
+        references = [self.reference(p) for p in patches]
         references = [vector for vector in references if vector is not None]
-        if not references:
+        if not references or (require_pair and len(references) < 2):
             return None
         profiles = np.stack(references)
         pixels = np.asarray(image)
@@ -97,6 +105,8 @@ class AlignedFaces:
         best, *rest = ranking
         score, face = proposals[best]
         minimum = 0.45 if len(references) > 1 else 0.55
+        # A stricter user limit must also tighten the recovery pass.
+        minimum += max(0.0, 0.52 - threshold)
         if score >= minimum and (not rest or score - proposals[rest[0]][0] >= 0.08):
             return best, face
         return None

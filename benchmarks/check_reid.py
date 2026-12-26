@@ -9,6 +9,10 @@ BENCHMARKS = (
     ("face-recognition", 4, 4),
     ("deepface-single", 5, 5),
     ("face-recognition-single", 4, 4),
+    ("lfw-portraits", 100, 100),
+    ("lfw-sheets", 50, 50),
+    ("lfw-held-out-portraits", 100, 100),
+    ("lfw-held-out-sheets", 50, 50),
     ("penn-0", 36, 0),
     ("penn-5", 48, 0),
     ("penn-2", 46, 0),
@@ -17,7 +21,9 @@ BENCHMARKS = (
     ("davis-holdout", 24, 16),
     ("davis-motion", 68, 68),
     ("mot17-02", 36, 32),
+    ("mot17-04", 112, 92),
     ("mot17-09", 56, 56),
+    ("mot17-11", 84, 76),
 )
 
 
@@ -34,6 +40,33 @@ def trial_key(row):
     if "reference" in row:
         return row["photo"], row["reference"]
     return row["photo"], row["instance"]
+
+
+def check_measurements(dataset, case):
+    """Reject a claimed success contradicted by its recorded measurements.
+
+    The CSVs round to four places. Equal rounded MOT overlaps are possible
+    even when the target had a strictly higher overlap at full precision.
+    """
+    def score(field):
+        value = float(case[field] or "nan")
+        if not 0 <= value <= 1:
+            raise ValueError(f"Invalid {field} in {dataset} {trial_key(case)}")
+        return value
+
+    if dataset.startswith(("penn-", "davis-")):
+        fraction = "bystander_foreground_fraction" if dataset.startswith("penn-") else "labelled_bystander_fraction"
+        valid = score("target_retention") >= 0.90 and score(fraction) <= 0.10 and score("body_iou") >= 0.50
+    elif dataset.startswith("mot17-"):
+        valid = score("iou") >= max(0.50, score("best_other_iou"))
+    elif dataset.startswith("lfw-"):
+        valid = score("centre_coverage") >= 0.80
+    elif dataset in {"deepface", "face-recognition", "deepface-all", "face-recognition-all"}:
+        valid = score("iou") >= 0.50 and score("visible_box_coverage") >= 0.80
+    else:
+        return
+    if not valid:
+        raise ValueError(f"Measurements contradict a passing crop in {dataset} {trial_key(case)}")
 
 
 def counts(folder, name):
@@ -60,12 +93,17 @@ def counts(folder, name):
         group = 0 if present == "1" else 1
         result = case.get("crop", case.get("result"))
         success = "correct" if "crop" in case else "pass"
+        if result == success:
+            check_measurements(dataset, case)
+        if (result in (success, "skip") and "usable_references" in case
+                and case["usable_references"] not in ("1", "2")):
+            raise ValueError(f"Missing reference evidence in {name} {key}")
         total[group] += 1
         passed[group] += result == (success if group == 0 else "skip")
     return tuple(zip(passed, total))
 
 
-def verify(folder, benchmarks=None):
+def verify(folder, benchmarks=None, *, quiet=False):
     valid = True
     if benchmarks is None:
         benchmarks = BENCHMARKS
@@ -81,7 +119,8 @@ def verify(folder, benchmarks=None):
                 continue
             meets_goal = total == expected and 5 * passed >= 4 * total
             status = "PASS" if meets_goal else "FAIL"
-            print(f"{status}  {name}, target {label}  {passed}/{total} ({passed / max(1, total):.1%})")
+            if not quiet or not meets_goal:
+                print(f"{status}  {name}, target {label}  {passed}/{total} ({passed / max(1, total):.1%})")
             if total != expected:
                 print(f"      Expected {expected} trials")
             valid &= meets_goal

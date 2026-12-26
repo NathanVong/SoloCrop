@@ -1,6 +1,7 @@
 import argparse
 from hashlib import blake2b
 from pathlib import Path
+import stat
 import sys
 
 FORMATS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
@@ -84,24 +85,31 @@ def load_references(paths, detector, matcher, segmenter):
     return descriptors
 
 
-def run(args):
-    import cv2
-    from PIL import Image
-    from .models import prepare
-    from .vision import Detector, ReferenceSet, Skip
-
-    source = args.folder.resolve(strict=True)
-    output = (args.output or source / "solocrop-output").resolve()
-    if not source.is_dir() or output == source:
-        raise ValueError("Choose a photo folder and a separate output directory / 請提供相片資料夾，並選用另一個輸出目錄")
-    references = reference_paths(args.reference)
+def album_jobs(source, output, references, *, recursive, png, reference_folders=()):
+    """Collect inputs once and preserve their paths relative to the album."""
     excluded = set(references)
-    files = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() in FORMATS
-                   and p.resolve() not in excluded)
-    if not files:
-        raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
-    if sys.stderr.isatty():
-        print(f"Preparing models for {len(files)} photos / 正在為 {len(files)} 張相片準備模型", file=sys.stderr)
+    folders = [source]
+    while folders:
+        directory = folders.pop()
+        for path in directory.iterdir():
+            if path == output or (recursive and (path in reference_folders or path.is_symlink())):
+                continue
+            if recursive and path.is_dir():
+                # On Windows a directory junction can loop back into the album.
+                if path.resolve() == path:
+                    folders.append(path)
+            elif path.suffix.lower() in FORMATS and path.is_file() and path.resolve() not in excluded:
+                relative = path.relative_to(source)
+                dest = output / relative
+                if png:
+                    dest = dest.with_name(dest.name + ".png")
+                yield path, dest
+
+
+def prepare_cropper(args, references):
+    from .models import prepare
+    from .vision import Detector, ReferenceSet
+
     segmenter = matcher = None
     group_crop = getattr(args, "group_crop", False)
     reid = getattr(args, "reid", False)
@@ -116,50 +124,124 @@ def run(args):
     detector = Detector(prepare(args.model_dir, include_body=not args.cutout))
     descriptors = load_references(references, detector, matcher, segmenter)
     reference = descriptors[0] if len(descriptors) == 1 else ReferenceSet(tuple(descriptors))
+
+    def crop(path):
+        photo = read_image(path)
+        if group_crop or matcher:
+            from .segmentation import render_frame
+
+            if matcher:
+                frame, alpha = matcher.frame(
+                    photo, detector, descriptors, args.threshold, args.padding, segmenter.predict(photo),
+                    segmenter=segmenter,
+                )
+            else:
+                frame, alpha = segmenter.group_frame(photo, detector, reference, args.threshold, args.padding)
+            cropped = render_frame(photo, alpha, frame)
+        elif segmenter:
+            cropped = segmenter.cutout(photo, detector, reference, args.threshold, args.padding)
+        else:
+            cropped = photo.crop(detector.crop(photo, reference, args.threshold, args.padding))
+        return cropped
+
+    return crop
+
+
+def inspect_output(dest):
+    info = dest.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        return "error", None, f"Output path must be a regular file / 輸出路徑須為一般檔案 {dest}"
+    if not info.st_size:
+        return "error", None, f"Empty output file / 輸出檔為空 {dest}"
+    return "existing", dest, "Output already exists / 輸出檔已存在"
+
+
+def existing_outputs(jobs, source, output, recursive):
+    """Validate destinations before processing and find previously written crops."""
+    if recursive:
+        folders = {dest.parent for _, dest in jobs}
+        for folder in folders:
+            if folder.resolve() != folder or (source.is_relative_to(output) and folder.is_relative_to(source)):
+                raise ValueError(f"Choose a separate output tree / 請另選獨立的輸出目錄 {folder}")
+            if folder.exists() and not folder.is_dir():
+                raise ValueError(f"Output folder blocked by a file / 輸出目錄與已有檔案同名 {folder}")
+    existing = {}
+    for _, dest in jobs:
+        try:
+            existing[dest] = inspect_output(dest)
+        except FileNotFoundError:
+            continue
+    return existing
+
+
+def process_photo(crop, path, dest):
+    import cv2
+    from PIL import Image
+    from .vision import Skip
+
+    try:
+        cropped = crop(path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            save_crop(cropped, dest)
+        except FileExistsError:
+            # A concurrent batch can complete the same photo during inference.
+            return inspect_output(dest)
+        return "saved", dest, ""
+    except Skip as err:
+        return "skipped", None, str(err)
+    except (OSError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:
+        return "error", None, str(err)
+
+
+def run(args):
+    source = args.folder.resolve(strict=True)
+    output = (args.output or source / "solocrop-output").resolve()
+    if not source.is_dir() or output == source:
+        raise ValueError("Choose a photo folder and a separate output directory / 請提供相片資料夾，並選用另一個輸出目錄")
+    references = reference_paths(args.reference)
+    recursive = getattr(args, "recursive", False)
+    png = args.cutout or getattr(args, "group_crop", False) or getattr(args, "reid", False)
+    reference_folders = {entry.resolve() for entry in args.reference if entry.is_dir()}
+    jobs = sorted(album_jobs(source, output, references, recursive=recursive, png=png,
+                             reference_folders=reference_folders))
+    if not jobs:
+        raise ValueError("No supported photos found / 資料夾沒有可處理的相片")
+    existing = existing_outputs(jobs, source, output, recursive)
     output.mkdir(parents=True, exist_ok=True)
+    remaining = len(jobs) - len(existing)
+    if remaining:
+        # Completed albums can generate a review without importing any models.
+        import cv2
+        from PIL import Image
+
+        if sys.stderr.isatty():
+            print(f"Preparing models for {remaining} photos / 正在為 {remaining} 張相片準備模型", file=sys.stderr)
+        try:
+            crop = prepare_cropper(args, references)
+        except (cv2.error, Image.DecompressionBombError) as err:
+            raise RuntimeError(str(err)) from err
     review = [] if getattr(args, "review", False) else None
     saved = skipped = errors = 0
-    for index, path in enumerate(files, 1):
-        progress = f"[{index}/{len(files)}] "
-        dest = output / (f"{path.name}.png" if segmenter else path.name)
-        try:
-            if dest.exists():
-                raise Skip("Output already exists / 輸出檔已存在")
-            photo = read_image(path)
-            if group_crop or matcher:
-                from .segmentation import render_frame
-
-                if matcher:
-                    frame, alpha = matcher.frame(
-                        photo, detector, descriptors, args.threshold, args.padding, segmenter.predict(photo),
-                        segmenter=segmenter,
-                    )
-                else:
-                    frame, alpha = segmenter.group_frame(photo, detector, reference, args.threshold, args.padding)
-                cropped = render_frame(photo, alpha, frame)
-            elif segmenter:
-                cropped = segmenter.cutout(photo, detector, reference, args.threshold, args.padding)
-            else:
-                cropped = photo.crop(detector.crop(photo, reference, args.threshold, args.padding))
-            save_crop(cropped, dest)
+    for index, (path, dest) in enumerate(jobs, 1):
+        relative = path.relative_to(source)
+        progress = f"[{index}/{len(jobs)}] "
+        status, result, reason = existing[dest] if dest in existing else process_photo(crop, path, dest)
+        if status == "saved":
             print(f"{progress}Saved / 已輸出 {dest}")
             saved += 1
-            if review is not None:
-                review.append(("saved", path, dest, ""))
-        except (Skip, FileExistsError) as err:
-            print(f"{progress}Skipped / 略過 {path.name}｜{err}")
-            skipped += 1
-            if review is not None:
-                review.append(("skipped", path, None, str(err)))
-        except (OSError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:
-            print(f"{progress}Error / 錯誤 {path.name}｜{err}", file=sys.stderr)
+        elif status == "error":
+            print(f"{progress}Error / 錯誤 {relative}｜{reason}", file=sys.stderr)
             errors += 1
-            if review is not None:
-                review.append(("error", path, None, str(err)))
+        else:
+            print(f"{progress}Skipped / 略過 {relative}｜{reason}")
+            skipped += 1
+        if review is not None:
+            review.append((status, path, result, reason))
     if review is not None:
         from .review import write_review
 
-        print(f"Review / 核對相片 {write_review(output, review)}")
+        print(f"Review / 核對相片 {write_review(output, review, source_root=source)}")
     print(f"Saved {saved}, skipped {skipped}, errors {errors} / 已輸出 {saved} 張，略過 {skipped} 張，錯誤 {errors} 張")
     return 1 if errors else 0
 
@@ -200,7 +282,7 @@ def parse_args(argv):
     parser = SoloCropParser(
         prog="solocrop",
         add_help=False,
-        usage="%(prog)s -i ALBUM -r REF [-r REF ...] [-o OUT] [-b | -c | -g] [-R] [options]\n"
+        usage="%(prog)s -i ALBUM -r REF [-r REF ...] [-o OUT] [-b | -c | -g] [-s] [-R] [options]\n"
               "       %(prog)s -d [-b | -c | -g] [-R] [-o OUT]",
         description="Crop one person across an album. / 從整本相簿裁出指定人物。",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -208,6 +290,7 @@ def parse_args(argv):
   solocrop -dR
   solocrop -i album -r portrait.jpg
   solocrop -i album -r refs -bR -o picks
+  solocrop -i album -r refs -bsR -o all-picks
   solocrop -i album -r front.jpg -r side.jpg -c
 
 -b, -c, -g require the cutout extra. / -b、-c、-g 需要 cutout 選用套件。""",
@@ -227,6 +310,8 @@ def parse_args(argv):
                        help="One person's photo or folder, repeatable / 同一人的參考照或資料夾，可重複指定")
     files.add_argument("-o", "--output", type=Path, metavar="OUT",
                        help="Output folder / 輸出資料夾 (ALBUM/solocrop-output, demo: ./solocrop-demo)")
+    files.add_argument("-s", "--recursive", action="store_true",
+                       help="Include subfolders and preserve their paths / 掃描子資料夾並保留目錄結構")
     files.add_argument("-R", "--review", action="store_true",
                        help="Write a local HTML review / 產生本機 HTML 核對頁")
     modes = parser.add_argument_group("PNG modes / PNG 模式").add_mutually_exclusive_group()
@@ -271,10 +356,6 @@ def main(argv=None):
             except UnicodeEncodeError:
                 stream.reconfigure(encoding="utf-8")
     args = parse_args(argv)
-    # Help and version queries don't need the image processing stack.
-    import cv2
-    from PIL import Image
-
     try:
         return run(args)
     except FileNotFoundError as err:
@@ -283,6 +364,6 @@ def main(argv=None):
     except PermissionError as err:
         print(f"SoloCrop｜Access denied / 沒有存取權限 {err.filename}", file=sys.stderr)
         return 1
-    except (OSError, EOFError, ValueError, RuntimeError, cv2.error, Image.DecompressionBombError) as err:
+    except (OSError, EOFError, ValueError, RuntimeError) as err:
         print(f"SoloCrop｜{err}", file=sys.stderr)
         return 1

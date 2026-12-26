@@ -7,12 +7,121 @@ from PIL import Image
 
 from solocrop.reid import (
     AppearanceMatcher, AppearanceReference, appearance_matte, clear_match, contradicts_face, face_mask_match,
-    find_patch, masked_appearance, overlapping_proposals, patch_match, whole_face_proposal,
-    select_body, texture_agrees, texture_features,
+    close_contenders, find_patch, foreground_probability, lighting_candidate, lower_fragment, masked_appearance, overlapping_proposals,
+    patch_match, whole_face_proposal,
+    needs_confirmation, select_body, source_frame, texture_agrees, texture_features,
 )
+from solocrop.sface import AlignedFaces
 
 
 class AppearanceTests(unittest.TestCase):
+    def test_local_mask_sampling_matches_full_resize_including_borders(self):
+        scene = Image.new("RGB", (1345, 973))
+        mask = np.random.default_rng(65).random((622, 860), dtype=np.float32)
+        full = cv2.resize(mask, scene.size)
+        for box in [(0, 0, 80, 140), (512, 277, 609, 697), (1291, 788, 1345, 973)]:
+            x, y, r, b = box
+            with self.subTest(box=box), unittest.mock.patch("cv2.resize", side_effect=AssertionError):
+                part = foreground_probability(scene, box, mask)
+            np.testing.assert_allclose(part, full[y:b, x:r], atol=0.0001)
+
+    def test_lighting_change_requires_three_views_of_the_same_reference(self):
+        plain = np.array([[0.72, 0.48], [0.42, 0.53]])
+        masked = np.array([[0.62, 0.40], [0.56, 0.50]])
+        colors = np.full((2, 2, 4), 0.62)
+        self.assertEqual(lighting_candidate(plain, masked, colors, [2048, 2048]), (0, 0))
+        self.assertIsNone(lighting_candidate(plain, masked[:, ::-1], colors, [2048, 2048]))
+        self.assertIsNone(lighting_candidate(plain, masked, colors, [512, 2048]))
+        plain[1, 0] = 0.67
+        self.assertIsNone(lighting_candidate(plain, masked, colors, [2048, 2048]))
+
+    def test_soft_mask_retry_requires_clear_support_from_two_references(self):
+        plain = np.array([[0.71, 0.62], [0.68, 0.59], [0.51, 0.50]])
+        colors = np.full((3, 2, 4), 0.9)
+        areas = [15000, 16000, 5000]
+        leader, candidates = close_contenders(plain, plain, colors, areas)
+        self.assertEqual(leader, 0)
+        np.testing.assert_array_equal(candidates, [0, 1])
+        plain[0, 1] = 0.42
+        self.assertIsNone(close_contenders(plain, plain, colors, areas))
+
+    def test_small_body_confirmation_requires_consistent_independent_views(self):
+        plain = np.array([0.64, 0.53])
+        learned = np.array([0.65, 0.60])
+        self.assertTrue(needs_confirmation(plain, learned, 2000))
+        self.assertFalse(needs_confirmation(plain, learned, 15000))
+        self.assertFalse(needs_confirmation(np.array([0.65, 0.64]), learned, 2000))
+        self.assertFalse(needs_confirmation(plain, np.array([0.80, 0.52]), 2000))
+        self.assertTrue(needs_confirmation(np.array([0.45, 0.48]), np.array([0.81, 0.65]), 2000))
+        self.assertTrue(needs_confirmation(np.array([0.45, 0.61]), np.array([0.81, 0.65]), 2000))
+
+    def test_spatial_colour_tie_break_cannot_pick_a_disqualified_first_candidate(self):
+        scores = np.array([[0.85], [0.81]])
+        colors = np.full((2, 1, 4), 0.96)
+        colors[:, :, 0] = 0.65
+        for order in ([0, 1], [1, 0]):
+            self.assertIsNone(select_body(scores[order], scores[order], colors[order], [2000, 2000]))
+
+    def test_aligned_reference_cache_only_retains_descriptors_and_hashes(self):
+        faces = AlignedFaces.__new__(AlignedFaces)
+        faces._profiles = {}
+        pixels = np.zeros((64, 56, 3), dtype=np.uint8)
+        primary = np.ones(4)
+        faces.detect = Mock(return_value=[((8, 6, 52, 48), primary), ((2, 2, 9, 8), np.zeros(4))])
+        self.assertIs(faces.reference(pixels), primary)
+        self.assertIs(faces.reference(pixels.copy()), primary)
+        faces.detect.assert_called_once()
+        (shape, digest), = faces._profiles
+        self.assertEqual(shape, pixels.shape)
+        self.assertEqual(len(digest), 16)
+        pixels[0, 0] = 1
+        faces.detect.return_value = [((8, 6, 52, 48), primary), ((9, 8, 50, 50), np.zeros(4))]
+        self.assertIsNone(faces.reference(pixels))
+
+    def test_aligned_recovery_obeys_stricter_threshold_and_pair_requirement(self):
+        faces = AlignedFaces.__new__(AlignedFaces)
+        image = Image.new("RGB", (40, 40))
+        masks = np.ones((1, 40, 40), np.float32)
+        faces.detect = Mock(return_value=[((8, 5, 30, 30), np.array([0.5, 0.866]))])
+        faces.reference = Mock(return_value=np.array([1.0, 0.0]))
+        args = image, [None, None], masks, face_mask_match
+        self.assertEqual(faces.locate(*args)[0], 0)
+        self.assertIsNone(faces.locate(*args, threshold=0.4))
+        faces.reference.side_effect = [np.array([1.0, 0.0]), None]
+        faces.detect.reset_mock()
+        self.assertIsNone(faces.locate(*args, require_pair=True))
+        faces.detect.assert_not_called()
+
+    def test_verified_crop_recovers_a_unique_lower_fragment_without_altering_predictions(self):
+        image = Image.new("RGB", (70, 110))
+        masks = np.zeros((3, 110, 70), dtype=np.float32)
+        masks[0, 8:38, 20:46] = 0.90
+        masks[1, 34:96, 22:46] = 0.95
+        masks[2, 30:80, 50:64] = 0.95
+        original = masks.copy()
+        self.assertEqual(lower_fragment(masks, 0), 1)
+        frame, alpha = source_frame(image, masks, 0, (18, 8, 48, 36), 0)
+        self.assertEqual(frame, (18, 8, 48, 96))
+        self.assertEqual(alpha.getpixel((31, 84)), 255)
+        self.assertEqual(alpha.getpixel((55, 45)), 0)
+        np.testing.assert_array_equal(masks, original)
+        masks[2] = masks[1]
+        self.assertIsNone(lower_fragment(masks, 0))
+        masks[2] = 0
+        masks[1, :40] = 0
+        self.assertIsNone(lower_fragment(masks, 0))
+
+    def test_source_frame_avoids_wide_crops_and_keeps_bystanders_masked(self):
+        image = Image.new("RGB", (80, 100))
+        masks = np.zeros((2, 50, 40), dtype=np.float32)
+        masks[0, 2:48, 8:21] = 0.95
+        masks[1, 2:45, 22:34] = 0.95
+        frame, alpha = source_frame(image, masks, 0, (15, 4, 52, 36), 0)
+        self.assertEqual(frame, (15, 4, 52, 96))
+        self.assertEqual(alpha.getpixel((48, 30)), 0)
+        wide, _ = source_frame(image, masks, 0, (0, 4, 80, 36), 0)
+        self.assertEqual(wide, (16, 4, 42, 96))
+
     def test_similarity_requires_a_clear_lead(self):
         self.assertEqual(clear_match([0.80, 0.64], 0.78, 0.07), 0)
         self.assertIsNone(clear_match([0.80, 0.76], 0.78, 0.07))

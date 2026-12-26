@@ -15,6 +15,11 @@ else:
 HERE = Path(__file__).resolve().parent
 
 
+def cpu_environment():
+    return dict(os.environ, PYTHONUTF8="1", OMP_NUM_THREADS="1", OPENCV_FOR_THREADS_NUM="1",
+                OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
+
+
 def commands(data):
     """Use the public dataset layouts and the pinned photo manifests."""
     davis = data / "DAVIS"
@@ -23,21 +28,24 @@ def commands(data):
         "deepface": ["multi_reference.py", data / "deepface", "--reid", "--with-bystanders"],
         "face-recognition": ["multi_reference.py", data / "face_recognition", "--reid", "--with-bystanders",
                              "--cases", HERE / "multi-reference-secondary.json"],
+        "lfw-portraits": ["portraits.py", data / "lfw"],
+        "lfw-sheets": ["portraits.py", data / "lfw", "--sheets"],
+        "lfw-held-out-portraits": ["portraits.py", data / "lfw", "--held-out"],
+        "lfw-held-out-sheets": ["portraits.py", data / "lfw", "--held-out", "--sheets"],
         **{f"penn-{n}": ["pedestrians.py", data / "PennFudanPed", "--reid", "--offset", str(n)]
            for n in (0, 5, 2)},
         "davis-headshots": ["full_body.py", davis, "--reid"],
         "davis-body-references": ["full_body.py", davis, "--reid", "--body-references"],
         "davis-holdout": ["full_body.py", davis, "--reid", "--holdout"],
         "davis-motion": ["full_body.py", davis, "--reid", "--motion"],
-        **{f"mot17-{n}": ["mot.py", mot / f"MOT17-{n}-FRCNN"] for n in ("02", "09")},
+        **{f"mot17-{n}": ["mot.py", mot / f"MOT17-{n}-FRCNN"] for n in ("02", "04", "09", "11")},
     }
 
 
 def run(data, output, model_dir=None, only=None):
     jobs = commands(data)
     output.mkdir(exist_ok=True, parents=True)
-    env = dict(os.environ, PYTHONUTF8="1", OMP_NUM_THREADS="1", OPENCV_FOR_THREADS_NUM="1",
-               OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
+    env = cpu_environment()
     with TemporaryDirectory(dir=output) as work:
         for name in only or jobs:
             script, *args = jobs[name]

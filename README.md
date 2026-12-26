@@ -10,7 +10,7 @@
 
 Photos stay on your device. SoloCrop runs on CPU and supports Linux, macOS, and Windows. CLI messages show English first, followed by Traditional Chinese.
 
-**[SoloCrop v0.8.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.8.0)** · Try `solocrop -dR`. The `-b` mode now compares clothing layout and retries segmentation when people overlap.
+**[SoloCrop v0.9.0](https://github.com/NathanVong/SoloCrop/releases/tag/v0.9.0)** · Try `solocrop -dR`. Use `-s` to scan subfolders. This release improves `-b` matching in crowded scenes.
 
 ## Demo
 
@@ -29,7 +29,7 @@ The reference portraits are details from the original. Rectangular crops can inc
 [Install uv](https://docs.astral.sh/uv/getting-started/installation/) and run this in Terminal or PowerShell. The full install includes CPU support for face and body matching on Linux x64/ARM64, Windows x64 and Apple silicon Macs. For Intel Macs or a smaller face-only install, use the [basic setup](docs/usage.md#basic-install).
 
 ```sh
-uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.8.0/solocrop_cli-0.8.0-py3-none-any.whl[cutout]"
+uv tool install --python 3.12 --torch-backend cpu "https://github.com/NathanVong/SoloCrop/releases/download/v0.9.0/solocrop_cli-0.9.0-py3-none-any.whl[cutout]"
 ```
 
 If the shell cannot find `solocrop`, run `uv tool update-shell` and reopen the terminal.
@@ -52,6 +52,8 @@ solocrop -i album -r refs -bR -o picks
 
 `-b` combines face and body matching. `-R` adds a local review page. SoloCrop reads JPEG, PNG and static WebP files directly inside `album/` and writes matched PNGs to `picks/`. It leaves originals and existing outputs untouched. The first `-b` run downloads extra models. [More examples](docs/usage.md)
 
+For photos sorted into folders, run `solocrop -i album -r refs -bsR -o picks`. Crops from `album/day-1/001.jpg` and `album/day-2/001.jpg` stay in separate folders.
+
 <details>
 <summary>See a real batch with two references and three photos</summary>
 
@@ -67,7 +69,9 @@ These are the original PNG outputs. A bystander’s hand remains at the waist in
 
 ## Review a batch
 
-Open `picks/review.html` and uncheck **Saved** to focus on skipped photos and errors. Select a photo to see it at full size. The report uses absolute local paths, so moving files can break its links. Repeat runs create `review-2.html`, `review-3.html` and so on.
+Open `picks/review.html` and uncheck **Saved** and **Existing output** to focus on skipped photos and errors. Select a photo to see it at full size. The report uses absolute local paths, so moving files can break its links. Repeat runs create `review-2.html`, `review-3.html` and so on.
+
+On repeat runs, the review page labels earlier crops **Existing output**. If all output files exist, SoloCrop skips model loading. SoloCrop flags empty files and checks existing crops by path without repeating identification. Use a fresh `-o` folder when changing people or crop settings.
 
 ## Crop modes
 
@@ -79,6 +83,15 @@ Choose one mode per run. Use a new output folder to compare settings. All modes 
 | Face and body match | `solocrop -i album -r refs -b` | PNG, transparent background for a body-only match |
 | Keep the scene | `solocrop -i album -r refs -g` | PNG with detected bystanders masked |
 | Remove the background | `solocrop -i album -r refs -c` | Transparent PNG of the selected person |
+
+<details>
+<summary>Which models does SoloCrop use?</summary>
+
+In `-b` mode, dlib and YuNet find faces. SoloCrop compares dlib face descriptors and can retry difficult angles with SFace. Mask R-CNN separates people, and OSNet x1.0 compares body appearance when a face is hard to see. For this fallback, include a full-body reference in the same outfit. [How matching works](docs/reid-study.md#how-matching-works)
+
+On a single CPU thread, the three-photo tutorial took 11.19 s in basic mode and 40.54 s with `-b`, including startup and review generation. [Timing method](docs/reid-study.md#6-measure-end-to-end-runtime)
+
+</details>
 
 ### Transparent cutouts
 
@@ -104,6 +117,7 @@ Run `solocrop` or `solocrop -h` for help. Combine switches such as `-bR`. Existi
 | `-b, --reid` | Match face and body appearance. |
 | `-g, --group-crop` | Keep the scene and mask bystanders. |
 | `-c, --cutout` | Remove the background. |
+| `-s, --recursive` | Scan album subfolders and preserve their paths. |
 | `-R, --review` | Create an HTML review page. |
 | `-d, --demo` | Use the bundled photo and reference. |
 | `-p, --padding` | Margin per side from `0` to `1`. Default `0.04`. |
@@ -114,7 +128,7 @@ Run `solocrop` or `solocrop -h` for help. Combine switches such as `-bR`. Existi
 
 ## Benchmarks
 
-SoloCrop v0.8.0 passed **all 23 checks** across 650 trials in `-b` mode. Each rate must reach 80% independently. The lowest was **91.2%**. A missed match counts as a failure when the target is present.
+SoloCrop v0.9.0 passed **all 35 checks** across 1614 trials in `-b` mode. Each rate must reach 80% independently. The lowest was **90.8%**. A missed match counts as a failure when the target is present.
 
 <!-- benchmark-table:start -->
 | Benchmark | Target present · success | Target absent · correct skip |
@@ -123,26 +137,33 @@ SoloCrop v0.8.0 passed **all 23 checks** across 650 trials in `-b` mode. Each ra
 | face_recognition groups · 2 portraits | **4/4 (100.0%)** | 4/4 (100.0%) |
 | DeepFace groups · 1 portrait | **5/5 (100.0%)** | 5/5 (100.0%) |
 | face_recognition groups · 1 portrait | **4/4 (100.0%)** | 4/4 (100.0%) |
-| Penn-Fudan · development | **35/36 (97.2%)** | — |
-| Penn-Fudan · second split | **47/48 (97.9%)** | — |
-| Penn-Fudan · additional split | **42/46 (91.3%)** | — |
-| DAVIS · portraits | **34/37 (91.9%)** | 27/27 (100.0%) |
-| DAVIS · portraits + body shots | **35/37 (94.6%)** | 27/27 (100.0%) |
+| LFW · portraits | **98/100 (98.0%)** | 100/100 (100.0%) |
+| LFW · five-person panels | **50/50 (100.0%)** | 50/50 (100.0%) |
+| LFW · held-out portraits | **100/100 (100.0%)** | 99/100 (99.0%) |
+| LFW · held-out five-person panels | **48/50 (96.0%)** | 49/50 (98.0%) |
+| Penn-Fudan · development | **36/36 (100.0%)** | — |
+| Penn-Fudan · second split | **48/48 (100.0%)** | — |
+| Penn-Fudan · additional split | **45/46 (97.8%)** | — |
+| DAVIS · portraits | **35/37 (94.6%)** | 27/27 (100.0%) |
+| DAVIS · portraits + body shots | **36/37 (97.3%)** | 27/27 (100.0%) |
 | DAVIS · 4 other clips | **22/24 (91.7%)** | 16/16 (100.0%) |
-| DAVIS · 17 motion clips | **62/68 (91.2%)** | 68/68 (100.0%) |
+| DAVIS · 17 motion clips | **63/68 (92.6%)** | 68/68 (100.0%) |
 | MOT17-02 · street scene | **36/36 (100.0%)** | 32/32 (100.0%) |
-| MOT17-09 · second street scene | **56/56 (100.0%)** | 53/56 (94.6%) |
+| MOT17-04 · street scene | **110/112 (98.2%)** | 89/92 (96.7%) |
+| MOT17-09 · street scene | **56/56 (100.0%)** | 56/56 (100.0%) |
+| MOT17-11 · street scene | **83/84 (98.8%)** | 69/76 (90.8%) |
 <!-- benchmark-table:end -->
 
 **How to read the results**
 
 - **Group photos** use separate portraits. Success requires keeping the target face, excluding the annotated bystander faces and meeting the framing criteria. The same nine cases from seven photos are tested twice.
+- **LFW** uses two reference photos per person and different photos for testing. The five-person panels combine separate portraits side by side. The 50 held-out identities are disjoint from the 50 development identities.
 - **Penn-Fudan** uses a crop of the same image as its reference. **DAVIS** uses separate video frames. Both require at least 90% target retention, at most 10% other labelled foreground and box IoU of at least 0.50.
 - **MOT17** uses two other frames per person. It tests the location of the crop against pedestrian boxes. It cannot measure pixel-level isolation.
 
 Video frames are correlated, and most sets informed development. Performance can drop with new outfits, heavy occlusion or similar-looking people. [Scoring and reproduction](docs/reid-study.md) · [Per-trial CSVs](benchmarks/reid/) · [Earlier model comparisons](docs/model-study.md#english)
 
-[CI](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) checks the committed scores and runs the bundled demo on Linux, macOS and Windows. Each [release](https://github.com/NathanVong/SoloCrop/actions/workflows/release.yml) also tests the wheel and unpacked source distribution on Linux.
+[CI](https://github.com/NathanVong/SoloCrop/actions/workflows/test.yml) checks the committed scores, runs the bundled demo and tests repeated scans of nested albums on Linux, macOS and Windows. Each [release](https://github.com/NathanVong/SoloCrop/actions/workflows/release.yml) also tests the wheel and unpacked source distribution on Linux.
 
 ---
 

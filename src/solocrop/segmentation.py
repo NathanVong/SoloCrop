@@ -114,11 +114,11 @@ def render_cutout(image, matte, padding):
     return render_frame(image, matte, bounds)
 
 
-def padded_bounds(bounds, size, padding):
+def padded_bounds(bounds, size, padding, *, rounding=math.ceil):
     if bounds is None:
         raise Skip("Empty person mask / 人物遮罩沒有可用像素")
     l, t, r, b = bounds
-    dx, dy = math.ceil((r-l) * padding), math.ceil((b-t) * padding)
+    dx, dy = rounding((r-l) * padding), rounding((b-t) * padding)
     return max(0, l-dx), max(0, t-dy), min(size[0], r+dx), min(size[1], b+dy)
 
 
@@ -141,7 +141,9 @@ def group_matte(image, probabilities, index, neighbours, padding, *, detector=No
     for neighbour in neighbours:
         alpha.paste(0, tuple(map(int, neighbour)))
     silhouette = Image.fromarray(subject).resize(image.size, Image.Resampling.NEAREST)
-    frame = padded_bounds(silhouette.getbbox(), image.size, padding)
+    # A blanket extra pixel of background can exceed the requested margin
+    # several times over for a distant subject. Round to the nearest pixel.
+    frame = padded_bounds(silhouette.getbbox(), image.size, padding, rounding=round)
     if face is None:
         return frame, alpha
     try:
@@ -190,6 +192,45 @@ def separate_luggage(people, bags):
     return people
 
 
+def distinctive_colours(image, subject, others):
+    """Find colours common on the subject and rare on nearby people."""
+    pixels = cv2.resize(np.asarray(image), subject.shape[::-1], interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(pixels, cv2.COLOR_RGB2LAB).astype(np.int32) // 8
+    bins = (lab[:, :, 0] * 32 + lab[:, :, 1]) * 32 + lab[:, :, 2]
+
+    def frequencies(mask):
+        hist = np.bincount(bins[mask], minlength=32**3)
+        return hist / max(1, hist.sum())
+
+    target = frequencies((subject >= 0.75) & (others < 0.35))
+    background = frequencies((others >= 0.75) & (subject < 0.35))
+    return ((target > 6 * background) & (target > 0.0005))[bins]
+
+
+def contrasting_pair(gray, masks, index):
+    """Find adjacent upright subjects with strongly contrasting clothing."""
+    target = masks[index]
+    area = 0.02 * target.size
+    if np.count_nonzero(target) < area:
+        return None
+    x, y, r, b = Image.fromarray(target).getbbox()
+    if b-y < 1.5 * (r-x):
+        return None
+    near = cv2.dilate(target.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    intensity = gray[target].mean()
+    best = None
+    for i, other in enumerate(masks):
+        if i == index or np.count_nonzero(other) < area or not np.any(near & other):
+            continue
+        l, t, right, bottom = Image.fromarray(other).getbbox()
+        if bottom-t < 1.5 * (right-l) or min(b, bottom)-max(y, t) < 0.7 * max(b-y, bottom-t):
+            continue
+        contrast = abs(intensity - gray[other].mean())
+        if contrast >= 64 and (best is None or contrast > best[1]):
+            best = i, contrast
+    return best
+
+
 class Segmenter:
     def __init__(self, model_dir):
         try:
@@ -208,6 +249,7 @@ class Segmenter:
         weights = ensure_model(model_dir, WEIGHTS_BASE, WEIGHTS_NAME, WEIGHTS_SHA256)
         self.model = maskrcnn_resnet50_fpn_v2(
             weights=None, weights_backbone=None, min_size=512, max_size=860,
+            rpn_post_nms_top_n_test=256,
             box_score_thresh=0.40, box_detections_per_img=40,
         )
         self.model.load_state_dict(torch.load(weights, weights_only=True, map_location="cpu"))
@@ -247,6 +289,42 @@ class Segmenter:
         boxes[:, [0, 2]] = image.width - boxes[:, [2, 0]]
         return boxes, masks
 
+    def refine_boundary(self, image, probabilities, index):
+        """Check whether an adjacent person's sleeve was assigned to the wrong mask."""
+        if len(probabilities) < 2 or np.count_nonzero(probabilities[index] >= 0.50) < 0.02 * probabilities[index].size:
+            return probabilities
+        masks = probabilities >= 0.50
+        gray = np.asarray(image.convert("L"))
+        sample = cv2.resize(gray, masks.shape[:0:-1], interpolation=cv2.INTER_AREA)
+        pair = contrasting_pair(sample, masks, index)
+        if pair is None:
+            return probabilities
+        other, contrast = pair
+        # Equalise luminance only for the second segmentation. The crop
+        # always takes its colours and detail from the original photo.
+        neutral = Image.fromarray(cv2.equalizeHist(gray)).convert("RGB")
+        _, alternate = self.predict(neutral)
+        if len(alternate) < 2:
+            return probabilities
+        cores = alternate >= 0.50
+        matches = []
+        for person in (index, other):
+            overlap = np.count_nonzero(cores & masks[person], axis=(1, 2))
+            union = np.count_nonzero(cores | masks[person], axis=(1, 2))
+            hits = np.flatnonzero(overlap >= 0.75 * union)
+            if len(hits) != 1:
+                return probabilities
+            matches.append(hits[0])
+        first, second = matches
+        before, after = masks[index] | masks[other], cores[first] | cores[second]
+        if np.count_nonzero(before & after) < 0.85 * np.count_nonzero(before | after):
+            return probabilities
+        if abs(sample[cores[first]].mean() - sample[cores[second]].mean()) < contrast + 8:
+            return probabilities
+        result = probabilities.copy()
+        result[[index, other]] = alternate[matches]
+        return result
+
     def group_frame(self, image, detector, reference, threshold, padding, predictions=None):
         """Frame the visible subject and remove neighbouring people from the scene."""
         if predictions is None:
@@ -255,6 +333,7 @@ class Segmenter:
         faces, target = detector.locate(image, reference, threshold, boxes)
         neighbours = [face for i, face in enumerate(faces) if i != target]
         index = select_mask(probabilities >= 0.50, faces[target], image.size, bystanders=neighbours)
+        probabilities = self.refine_boundary(image, probabilities, index)
         return group_matte(image, probabilities, index, neighbours, padding, detector=detector, face=faces[target])
 
     def cutout(self, image, detector, reference, threshold, padding):
@@ -284,6 +363,50 @@ class Segmenter:
         if len(agreeing) != 1:
             return None
         return np.maximum(subject, proposals[agreeing[0]])
+
+    def extend_occluded(self, image, probabilities, index, face):
+        """Recover visible clothing below an obstruction in front of an upright person."""
+        subject = probabilities[index]
+        core = subject >= 0.50
+        bounds = Image.fromarray(core).getbbox()
+        if not bounds or len(probabilities) < 2:
+            return None
+        x, y, r, b = bounds
+        height, width = b-y, r-x
+        scale = core.shape[0] / image.height
+        face_height = (face[3]-face[1]) * scale
+        head = (face[1]+face[3]) * scale / 2
+        # Look for a short upright outline ending above another person's
+        # pixels. There must still be room in the image for a lower limb.
+        if (height < 1.35 * width or head > y + height/3 or height > 6.5 * face_height
+                or core.shape[0]-b < 0.15 * height or np.count_nonzero(core) < 0.02 * core.size):
+            return None
+        rival = probabilities[np.arange(len(probabilities)) != index].max(axis=0)
+        end = b + round(0.55 * height)
+        if np.mean(rival[b:end, x:r] >= 0.50) < 0.15:
+            return None
+        # Colour is only a hint. Require a second segmentation to join
+        # the new pixels to the known torso, even across a disconnected gap.
+        area = np.count_nonzero(core)
+        band = np.zeros_like(core)
+        band[b:end, max(0, x-width//4):r+width//4] = True
+        band &= distinctive_colours(image, subject, rival)
+        if np.count_nonzero(band) < 0.01 * area:
+            return None
+        _, alternate = self.predict(image.transpose(Image.Transpose.ROTATE_180))
+        alternate = alternate[:, ::-1, ::-1]
+        hits = np.flatnonzero(np.count_nonzero(alternate[:, core] >= 0.50, axis=1) >= 0.80 * area)
+        if len(hits) != 1:
+            return None
+        proposal = alternate[hits[0]]
+        competitors = alternate[np.arange(len(alternate)) != hits[0]].max(axis=0, initial=0)
+        extra = band & (proposal >= 0.50) & (proposal > competitors)
+        extra = cv2.morphologyEx(extra.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+        if not 0.01 * area <= np.count_nonzero(extra) <= 0.25 * area:
+            return None
+        result = probabilities.copy()
+        result[index, extra] = np.maximum(proposal[extra], 0.50)
+        return result
 
     def refine_person(self, image, probabilities, index):
         """Re-evaluate a person's mask from a tighter view of the same image."""

@@ -98,7 +98,10 @@ def find_patch(image, patch, preview=None):
 
 
 def patch_match(image, patch, probabilities, preview=None):
-    box = find_patch(image, patch, preview)
+    return mask_for_patch(image, find_patch(image, patch, preview), probabilities)
+
+
+def mask_for_patch(image, box, probabilities):
     if box is None or not len(probabilities):
         return None
     left, top, right, bottom = box
@@ -126,6 +129,68 @@ def patch_match(image, patch, probabilities, preview=None):
         if abs(y-t) <= 0.2 * (b-t):
             alignment[i] = max(0, min(end, r) - max(x, l)) / (max(end, r) - min(x, l))
     return clear_match(alignment, 0.75, 0.12)
+
+
+def source_matches(image, references, probabilities):
+    """Keep verified source coordinates separate from cross-photo evidence."""
+    pixels = np.asarray(image)
+    preview = None
+    if image.width * image.height > 1_000_000 and min(image.size) >= 48:
+        preview = cv2.resize(pixels, (image.width // 4, image.height // 4), interpolation=cv2.INTER_AREA)
+    matches = {}
+    for ref in references:
+        box = find_patch(pixels, ref.patch, preview)
+        index = mask_for_patch(pixels, box, probabilities)
+        if index is not None:
+            matches.setdefault(index, box)
+    return matches
+
+
+def lower_fragment(probabilities, index):
+    """Find a single continuation of a short torso across its bottom edge."""
+    torso = probabilities[index] >= 0.50
+    bounds = Image.fromarray(torso).getbbox()
+    if not bounds:
+        return None
+    x, y, r, b = bounds
+    width, height = r-x, b-y
+    if height > 1.65 * width:
+        return None
+    contact = 0.02 * np.count_nonzero(torso)
+    candidates = []
+    for i, probability in enumerate(probabilities):
+        if i == index:
+            continue
+        lower = probability >= 0.50
+        if np.count_nonzero(lower & torso) < contact:
+            continue
+        left, top, right, bottom = Image.fromarray(lower).getbbox()
+        overlap = min(right, r) - max(left, x)
+        span = max(right, r) - min(left, x)
+        if (overlap >= 0.70 * span and 0 < b-top <= 0.25 * height
+                and bottom-b >= 0.75 * height and 2.25 * width <= bottom-y <= 5.5 * width):
+            candidates.append(i)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def source_frame(image, probabilities, index, box, padding):
+    """Recover a split body and respect the verified width of a torso crop."""
+    lower = lower_fragment(probabilities, index)
+    if lower is not None:
+        # Other references in the same photo can reuse these predictions.
+        probabilities = probabilities.copy()
+        probabilities[index] = np.maximum(probabilities[index], probabilities[lower])
+        probabilities[lower] = 0
+    frame, alpha = group_matte(image, probabilities, index, [], padding)
+    l, t, r, b = frame
+    x, y, right, bottom = box
+    # Only extend a top-aligned crop which agrees with the detected body.
+    # The bystander mask still applies to all newly included pixels.
+    overlap = min(right, r) - max(l, x)
+    span = max(right, r) - min(l, x)
+    if abs(y-t) < 0.15 * (b-t) and bottom-y < 0.65 * (b-t) and overlap > 0.55 * span:
+        frame = min(l, x), t, max(r, right), b
+    return frame, alpha
 
 
 def overlapping_proposals(probabilities, index):
@@ -181,10 +246,44 @@ def contradicts_face(image, detector, references, probabilities, selected):
     return False
 
 
-def masked_appearance(image, box, probability):
+def foreground_probability(image, box, probability):
     left, top, right, bottom = box
-    foreground = cv2.resize(probability, image.size, interpolation=cv2.INTER_LINEAR) >= 0.5
-    foreground = foreground[top:bottom, left:right]
+    if probability.shape == (image.height, image.width):
+        return probability[top:bottom, left:right]
+    pixels = image.width * image.height
+    if pixels < 1_000_000 or (right-left) * (bottom-top) > pixels / 8:
+        return cv2.resize(probability, image.size, interpolation=cv2.INTER_LINEAR)[top:bottom, left:right]
+
+    # A full 24 MP float mask costs 96 MB per person. Sample only the
+    # candidate box, keeping the pixel centres of the full-frame resize.
+    def samples(start, stop, original, scaled):
+        pos = (np.arange(start, stop) + 0.5) * (original / scaled) - 0.5
+        pos = np.clip(pos, 0, original - 1)
+        lower = pos.astype(np.int32)
+        return lower, np.minimum(lower + 1, original - 1), (pos - lower).astype(np.float32)
+
+    x0, x1, dx = samples(left, right, probability.shape[1], image.width)
+    y0, y1, dy = samples(top, bottom, probability.shape[0], image.height)
+    rows = probability[y0[0]:y1[-1] + 1]
+    across = rows[:, x0] * (1 - dx) + rows[:, x1] * dx
+    return across[y0 - y0[0]] * (1 - dy[:, None]) + across[y1 - y0[0]] * dy[:, None]
+
+
+def central_body(crop):
+    """Remove the side strips most likely to contain another pedestrian."""
+    dx = crop.width // 8
+    return crop.crop((dx, 0, crop.width-dx, crop.height))
+
+
+def soft_body(crop, probability):
+    """Attenuate uncertain edges without imposing a hard silhouette."""
+    alpha = cv2.GaussianBlur(probability, (5, 5), 1)[..., None]
+    pixels = np.asarray(crop, dtype=np.float32) * alpha + 127 * (1-alpha)
+    return Image.fromarray(pixels.astype(np.uint8))
+
+
+def masked_appearance(image, box, probability):
+    foreground = foreground_probability(image, box, probability) >= 0.50
     patch = np.asarray(image.crop(box))
     lab = cv2.cvtColor(patch, cv2.COLOR_RGB2LAB)
     # The global histogram handles pose changes. Three horizontal bands
@@ -251,7 +350,7 @@ def select_body(plain, learned, colors, area):
         spatial = 0.55 * learned + 0.20 * chromatic + 0.25 * layout
         supported = (layout >= 0.85) & (learned >= 0.65)
         selected = clear_match(np.where(supported, spatial, 0).max(axis=1), 0.80, 0.035)
-        if selected is not None and selected != np.argmax(strongest):
+        if selected is not None and (not strongest[selected] or selected != np.argmax(strongest)):
             selected = None
     if selected is None and plain.shape[1] >= 2:
         # Uniforms and dark coats can give two candidates equally strong
@@ -277,11 +376,47 @@ def select_body(plain, learned, colors, area):
     # Require more texture evidence on small background figures. Check the
     # winner after ranking, so a weak rival cannot make a close call clear.
     pixels = area[selected]
-    minimum = 0.75 if pixels < 32**2 else 0.60 if pixels < 64**2 else 0.49
+    minimum = 0.75 if pixels < 32**2 else 0.60 if pixels < 96**2 else 0.49
     # A weak descriptor and a matching palette can identify the wrong
     # person if the garments are in entirely different places.
     reliable = (learned[selected] >= 0.65) | (layout[selected] >= 0.60)
     return selected if np.any(reliable & (learned[selected] >= minimum)) else None
+
+
+def needs_confirmation(plain, learned, pixels):
+    """Require another view for a weak match to a small, distant figure."""
+    if pixels >= 96**2 or np.any((learned >= 0.70) & (plain >= 0.60)):
+        return False
+    # Two good unmasked matches also corroborate a change in pose.
+    return np.count_nonzero(plain >= 0.63) < 2
+
+
+def lighting_candidate(plain, silhouette, colours, area):
+    """Find an unambiguous body match with a weaker colour match under new lighting."""
+    if len(plain) < 2:
+        return None
+    winner = clear_match(plain.max(axis=1), 0.70, 0.10)
+    if winner is None or area[winner] < 32**2:
+        return None
+    # Check all three views against the same photograph. High scores on
+    # unrelated reference photos do not constitute a single strong match.
+    ref = np.argmax(plain[winner])
+    if silhouette[winner, ref] >= 0.60 and 0.55 <= colours[winner, ref, 0] < 0.80:
+        return winner, ref
+    return None
+
+
+def close_contenders(plain, learned, colours, area):
+    """Choose a close race between well-supported foreground people for a second look."""
+    if plain.shape[1] < 2:
+        return None
+    scores = (0.55 * learned + 0.45 * colours[:, :, 0]).max(axis=1)
+    tied = np.flatnonzero(scores >= scores.max() - 0.04)
+    leader = np.argmax(scores)
+    if (2 <= len(tied) <= 3 and scores[leader] >= 0.77 and all(area[i] >= 96**2 for i in tied)
+            and np.count_nonzero(plain[leader] >= 0.60) >= 2 and leader == np.argmax(plain.max(axis=1))):
+        return leader, tied
+    return None
 
 
 def appearance_matte(image, probabilities, index, padding, *, subject=None):
@@ -379,7 +514,9 @@ class AppearanceMatcher:
                     if (bottom-top >= 0.55*image.height and right-left >= 24
                             and float(masks[index].mean()) >= 0.22):
                         clean, colors = masked_appearance(image, box, probabilities[index])
-                        body = self.embed([image.crop(box), clean])
+                        crop = image.crop(box)
+                        soft = soft_body(crop, foreground_probability(image, box, probabilities[index]))
+                        body = self.embed([crop, clean, central_body(crop), soft])
                         texture = texture_features(clean)
                         if face and face_mask_match(probabilities, faces[0], image.size) != index:
                             face = ()
@@ -388,21 +525,15 @@ class AppearanceMatcher:
         face_size = min(faces[0][2] - faces[0][0], faces[0][3] - faces[0][1]) if face else 0
         return AppearanceReference(face, body, patch, close_face, colors, face_size, texture)
 
-    def locate(self, image, detector, references, threshold, predictions):
+    def locate(self, image, detector, references, threshold, predictions, *, matches=None):
         boxes, probabilities = predictions
         if not len(boxes):
             raise Skip("No person mask detected / 未偵測到人物遮罩")
 
-        # Partial references can be verified when they are crops from the
-        # source image. This does not supply cross-photo identity evidence.
-        pixels = np.asarray(image)
-        preview = None
-        if image.width * image.height > 1_000_000 and min(image.size) >= 48:
-            preview = cv2.resize(pixels, (image.width // 4, image.height // 4), interpolation=cv2.INTER_AREA)
-        matches = {i for ref in references
-                   if (i := patch_match(pixels, ref.patch, probabilities, preview)) is not None}
+        if matches is None:
+            matches = source_matches(image, references, probabilities)
         if len(matches) == 1:
-            return matches.pop(), None, []
+            return next(iter(matches)), None, []
 
         # Close-ups carry stronger face evidence than faces in a body photo.
         face_references = tuple(ref.face for ref in references if ref.close_face)
@@ -438,13 +569,17 @@ class AppearanceMatcher:
             except Skip:
                 pass
 
-        portraits = [ref.patch for ref in references if ref.close_face and ref.patch is not None]
-        if len(portraits) >= 2:
+        # A second portrait can have a prominent central face and several
+        # background faces. Only admit it if alignment finds a unique subject
+        # and two reference descriptors corroborate the match.
+        portraits = [ref.patch for ref in references if ref.patch is not None and (ref.close_face or not ref.face)]
+        if reliable_face and len(portraits) >= 2:
             from .sface import AlignedFaces
 
             if self.aligned_faces is None:
                 self.aligned_faces = AlignedFaces(self.model_dir)
-            recovery = self.aligned_faces.locate(image, portraits, probabilities, face_mask_match)
+            recovery = self.aligned_faces.locate(image, portraits, probabilities, face_mask_match,
+                                                 threshold=threshold, require_pair=len(face_references) < 2)
             if recovery is not None:
                 index, face = recovery
                 neighbours = [other for other in faces if face_mask_match(probabilities, other, image.size) != index]
@@ -481,7 +616,30 @@ class AppearanceMatcher:
         area = np.count_nonzero(probabilities >= 0.50, axis=(1, 2))[valid]
         selected = select_body(plain, learned, similarities, area)
         if selected is not None:
+            if needs_confirmation(plain[selected], learned[selected], area[selected]):
+                middle = self.embed([central_body(crops[3*selected])])[0]
+                detail = profiles[:, 2] @ middle
+                if not np.any((detail >= 0.70) & (plain[selected] >= 0.60)):
+                    return None
             return valid[selected]
+
+        shifted = lighting_candidate(plain, silhouette, similarities, area)
+        if shifted is not None:
+            winner, ref = shifted
+            middle = self.embed([central_body(crops[3*winner])])[0]
+            if profiles[ref, 2] @ middle >= 0.65:
+                return valid[winner]
+
+        # A hard mask can remove clothing detail on an uncertain boundary.
+        contenders = close_contenders(plain, learned, similarities, area)
+        if contenders is not None:
+            leader, tied = contenders
+            soft = [soft_body(crops[3*i], foreground_probability(image, boxes[valid[i]], probabilities[valid[i]]))
+                    for i in tied]
+            confirmation = self.embed(soft) @ profiles[:, 3].T
+            best = clear_match(confirmation.max(axis=1), 0.60, 0.08)
+            if best is not None and tied[best] == leader:
+                return valid[leader]
 
         # When a pose makes the body embedding inconclusive, matching
         # clothing colours alone cannot prove identity. Check printed
@@ -501,8 +659,13 @@ class AppearanceMatcher:
     def frame(self, image, detector, references, threshold, padding, predictions, *, segmenter=None):
         if segmenter is not None:
             predictions = segmenter.resolve_overlaps(image, predictions)
-        selected, face, neighbours = self.locate(image, detector, references, threshold, predictions)
         probabilities = predictions[1]
+        matches = source_matches(image, references, probabilities)
+        selected, face, neighbours = self.locate(image, detector, references, threshold, predictions, matches=matches)
+        if segmenter is not None:
+            probabilities = segmenter.refine_boundary(image, probabilities, selected)
+        if len(matches) == 1:
+            return source_frame(image, probabilities, selected, matches[selected], padding)
         fragmented = False
         if neighbours is None or face is not None:
             related = overlapping_proposals(probabilities, selected)
@@ -526,6 +689,9 @@ class AppearanceMatcher:
                                        detector=detector, face=face)
                 fragmented = True
         if segmenter is not None and face is not None:
+            extended = segmenter.extend_occluded(image, probabilities, selected, face)
+            if extended is not None:
+                return group_matte(image, extended, selected, neighbours, padding, detector=detector, face=face)
             refined = segmenter.refine_person(image, probabilities, selected)
             if refined is not None:
                 try:

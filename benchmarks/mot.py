@@ -1,4 +1,4 @@
-"""Measure cross-frame person localization and rejection on MOT17-02 and MOT17-09."""
+"""Measure cross-frame person localization and rejection on MOT17 street scenes."""
 import argparse
 from collections import defaultdict
 import csv
@@ -25,7 +25,7 @@ def tracks_from(path):
 
 def samples(tracks):
     """Choose trials using only annotations, before running any models."""
-    # Both 1080p sequences have valid pedestrian labels on the final frame.
+    # Use the last valid pedestrian annotation for each 1080p sequence.
     length = max(max(track) for track in tracks.values())
     for person, track in sorted(tracks.items()):
         eligible = sorted(
@@ -94,7 +94,7 @@ def evaluate(folder, model_dir):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="MOT17-02-FRCNN or MOT17-09-FRCNN folder containing gt and img1")
+    parser.add_argument("folder", type=Path, help="MOT17-XX-FRCNN folder containing gt and img1")
     parser.add_argument("--model-dir", type=Path, default=Path.home() / ".solocrop" / "models")
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
